@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
-import { compare } from '../src/index.js';
+import { compare, explore } from '../src/index.js';
 import { html } from '../src/html.js';
 import { demo } from '../src/input.js';
 
@@ -52,7 +52,45 @@ test('limiting the output never suppresses a policy hit', () => {
   const r = invoke(['--demo', '-f', 'markdown', '--limit', '1', '--fail-on', 'major']);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /Showing 1 of 10/);
-  assert.doesNotMatch(r.stdout, /Major change/);
+  assert.doesNotMatch(r.stdout, /Major (?:change|upgrade)/);
+});
+
+test('explore works outside Git with an explicit file or package-lock.json', t => {
+  const dir = temp(t);
+  const [, after] = demo();
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(after));
+  for (const paths of [[], ['package-lock.json'], ['--demo']]) {
+    const result = invoke(['--explore', ...paths, '-f', 'json'], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), explore(after));
+  }
+  const htmlFile = invoke(['--explore', '-f', 'html'], dir);
+  assert.equal(htmlFile.status, 0, htmlFile.stderr);
+  assert.match(htmlFile.stdout, /"mode":"explore"/);
+  assert.match(htmlFile.stdout, /"sample":false,"alternate":null/);
+});
+
+test('explore rejects comparison arguments and a downgrade can fail CI', t => {
+  const dir = temp(t);
+  for (const args of [['a', 'b'], ['--base', 'HEAD'], ['--fail-on', 'any']]) {
+    const result = invoke(['--explore', ...args], dir);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /require a comparison/);
+  }
+  const result = invoke(['--demo', '--fail-on', 'downgrade'], dir);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /Patch downgrade/);
+});
+
+test('both demo views embed the other mode for offline switching', () => {
+  for (const args of [[], ['--explore']]) {
+    const result = invoke(['--demo', '-f', 'html', ...args]);
+    assert.equal(result.status, 0, result.stderr);
+    const seed = JSON.parse(result.stdout.match(/type="application\/json">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(seed.sample, true);
+    assert.equal(seed.report.mode, args.length ? 'explore' : 'compare');
+    assert.equal(seed.alternate.mode, args.length ? 'compare' : 'explore');
+  }
 });
 
 test('bad options and invalid JSON exit 2 without echoing file fragments', t => {

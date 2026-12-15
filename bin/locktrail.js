@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { compare, fails, markdown, text } from '../src/index.js';
+import { compare, explore, fails, markdown, text } from '../src/index.js';
 import { clean } from '../src/format.js';
 import { demo, fromGit, readLock } from '../src/input.js';
 
@@ -11,13 +11,15 @@ const help = `Locktrail ${version} — explain npm lockfile changes
 Usage
   locktrail [--base REF] [package-lock.json]  Compare a Git commit with the working file
   locktrail BEFORE.json AFTER.json            Compare two local files
+  locktrail --explore [package-lock.json]     Trace every installed copy in one file
   locktrail --demo                            Use the included example
 
 Options
   -b, --base REF        Base commit or branch (default HEAD)
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
-      --fail-on RULES   Comma-separated: any, added, script, source, major
+      --fail-on RULES   Comma-separated: any, added, script, source, major, downgrade
+      --explore         Inspect a single file, without Git or change policies
   -v, --version         Show the installed version
   -h, --help            Show this help
 
@@ -30,6 +32,7 @@ async function run() {
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
       demo: { type: 'boolean' },
+      explore: { type: 'boolean' },
       base: { type: 'string', short: 'b' },
       format: { type: 'string', short: 'f', default: 'text' },
       limit: { type: 'string' },
@@ -39,6 +42,9 @@ async function run() {
   });
   if (values.help) return process.stdout.write(help);
   if (values.version) return console.log(version);
+  if (values.explore && (paths.length > 1 || values.base !== undefined || values['fail-on'] !== undefined)) {
+    throw new Error('--explore takes one file or --demo. --base and --fail-on require a comparison.');
+  }
   if (paths.length > 2 || (paths.length === 2 && values.base !== undefined) ||
       (values.demo && (paths.length || values.base !== undefined))) {
     throw new Error('Choose Git mode, two files, or --demo. See --help.');
@@ -54,15 +60,19 @@ async function run() {
   }
   const rules = values['fail-on']?.split(',').map(s => s.trim()) ?? [];
   const locks = values.demo ? demo()
+    : values.explore ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
     : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json');
-  const report = compare(...locks);
-  const failed = fails(report, rules);
+  const report = values.explore ? explore(locks.at(-1)) : compare(...locks);
+  const failed = !values.explore && fails(report, rules);
   let output;
   if (format === 'json') output = JSON.stringify(report, null, 2) + '\n';
   else if (format === 'html') {
     const { html } = await import('../src/html.js');
-    output = html(report, { sample: Boolean(values.demo) });
+    output = html(report, {
+      sample: Boolean(values.demo),
+      alternate: values.demo ? (values.explore ? compare(...locks) : explore(locks[1])) : null,
+    });
   } else output = (format === 'markdown' ? markdown : text)(report, limit);
   process.stdout.write(output);
   if (failed) process.exitCode = 1;

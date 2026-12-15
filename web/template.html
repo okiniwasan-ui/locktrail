@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{HASH}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Locktrail · Dependency review</title>
+<title>Locktrail · npm dependency review</title>
 <style>{{STYLE}}</style>
 </head>
 <body>
@@ -17,6 +17,22 @@
   <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4c4-4 10 4 14 0v11c-4 4-10-4-14 0"/></symbol>
   <symbol id="box-icon" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5m-9 5L3 7m4-2 10 5"/></symbol>
   <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="help-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.83c-1 .4-1 1-1 2M12 17h.01"/></symbol>
+  <symbol id="folder-icon" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v1M3 19l2.5-8H22l-2.5 8H3Z"/></symbol>
+  <symbol id="plus-icon" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus-icon" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="layers-icon" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+  <symbol id="update-icon" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/></symbol>
+  <symbol id="move-icon" viewBox="0 0 24 24"><path d="M3 12h18m-4-4 4 4-4 4m-10 0-4-4 4-4"/></symbol>
+  <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m4 20 5-1L21 7l-4-4L5 15l-1 5Zm10-14 4 4"/></symbol>
+  <symbol id="route-icon" viewBox="0 0 24 24"><path d="M6 7v10M6 16c0-7 12-1 12-9"/><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/></symbol>
+  <symbol id="code-icon" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="filter-icon" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+  <symbol id="left-icon" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="right-icon" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="file-icon" viewBox="0 0 24 24"><path d="M4 21V3h10l6 6v12H4ZM14 3v6h6M9 15h6m-3-3v6"/></symbol>
+  <symbol id="up-icon" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+  <symbol id="arrow-icon" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
 </svg>
 <header>
   <div class="wrap bar">
@@ -27,56 +43,105 @@
         <circle cx="12" cy="10" r="2.6" fill="#17251f"/><circle cx="24" cy="10" r="2.6" fill="#17251f"/><circle cx="12" cy="26" r="2.6" fill="#17251f"/></g>
       </svg>Locktrail
     </div>
+    <nav aria-label="Report mode">
+      <button id="compare"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare</button>
+      <button id="explore"><svg class="icon" aria-hidden="true"><use href="#route-icon"/></svg>Explore</button>
+    </nav>
     <div class="actions">
-      <span class="offline"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Runs locally</span>
-      <button id="restore" hidden>Reset report</button>
-      <button class="primary" id="open"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare files</button>
+      <button id="help" aria-label="How it works" title="How it works"><svg class="icon" aria-hidden="true"><use href="#help-icon"/></svg><span>How it works</span></button>
+      <button class="primary" id="open"><svg class="icon" aria-hidden="true"><use href="#folder-icon"/></svg>Open files</button>
     </div>
   </div>
 </header>
 <main class="wrap">
   <div class="heading">
-    <div>
-      <div class="project"><span id="project"></span><span id="sample">Example</span></div>
-      <h1>Dependency changes</h1>
+    <div class="intro">
+      <div class="title"><h1 id="title">Dependency changes</h1><span id="sample">Demo</span></div>
+      <div class="project"><svg class="icon" aria-hidden="true"><use href="#box-icon"/></svg><span id="project"></span><span id="installs"></span></div>
     </div>
     <div class="actions">
-      <button id="copy"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>Copy Markdown</span></button>
-      <button id="json"><svg class="icon" aria-hidden="true"><use href="#down-icon"/></svg>JSON</button>
+      <button id="restore" class="plain" hidden>Reset report</button>
+      <button id="export"><svg class="icon" aria-hidden="true"><use href="#down-icon"/></svg>Export</button>
     </div>
   </div>
+  <div id="warnings"></div>
+  <div id="groups" class="panel" role="group" aria-label="Filter the report"></div>
   <div class="board">
-    <section class="results panel" aria-label="Changes">
+    <section class="results panel" aria-label="Packages">
       <div class="tools">
-        <div class="finder"><svg class="icon" aria-hidden="true"><use href="#search-icon"/></svg>
-          <input type="search" id="query" placeholder="Find a package or dependency path" aria-label="Find a package or dependency path">
+        <label class="finder"><svg class="icon" aria-hidden="true"><use href="#search-icon"/></svg>
+          <input type="search" id="query" placeholder="Search packages, paths or versions" aria-label="Search packages, paths or versions" autocomplete="off" spellcheck="false">
           <kbd>/</kbd>
-        </div>
-        <button id="flagged" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#flag-icon"/></svg><span></span></button>
+        </label>
+        <button id="filters" aria-expanded="false" aria-controls="options"><svg class="icon" aria-hidden="true"><use href="#filter-icon"/></svg><span>Filters</span></button>
       </div>
-      <div id="filters" role="group" aria-label="Filter by change"></div>
-      <div class="columns"><span>Package</span><span>Version</span><span>Change</span></div>
-      <div id="list" aria-label="Changed packages"></div>
-      <div class="result-foot"><span id="count" aria-live="polite"></span><button id="more" hidden>Show more</button></div>
+      <div id="options" hidden>
+        <label>Dependency<select id="scope"><option value="">All types</option><option value="direct">Direct</option><option value="indirect">Indirect</option><option value="untraced">Untraced</option></select></label>
+        <label>Usage<select id="usage"><option value="">All packages</option><option value="runtime">Exclude dev only</option><option value="dev">Dev only</option><option value="optional">Optional</option></select></label>
+        <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="parents">Changed usage</option></select></label>
+        <label>Sort by<select id="sort"><option value="">Review priority</option><option value="name">Package A–Z</option><option value="direct">Direct first</option><option value="routes">Most paths</option></select></label>
+      </div>
+      <div id="active" hidden><span id="conditions"></span><button class="link" id="clear">Clear all</button></div>
+      <div class="columns"><span>Package</span><span>Version</span><span id="last-col">Change</span></div>
+      <div id="list" aria-label="Package results"></div>
+      <div class="result-foot">
+        <span id="count" role="status"></span>
+        <div class="actions" id="pages" hidden>
+          <button id="prev" aria-label="Previous page"><svg class="icon"><use href="#left-icon"/></svg></button>
+          <span id="page"></span>
+          <button id="next" aria-label="Next page"><svg class="icon"><use href="#right-icon"/></svg></button>
+        </div>
+      </div>
     </section>
-    <section class="panel" id="inspector" aria-label="Dependency paths" aria-live="polite" tabindex="-1"></section>
+    <div id="dock"><section class="panel" id="inspector" aria-label="Package details"></section></div>
   </div>
-  <footer><span>Locktrail · npm lockfile v2 &amp; v3</span><span>Files stay on this device.</span></footer>
+  <footer>
+    <span>Locktrail v{{VERSION}} · npm lockfiles v2 &amp; v3</span>
+    <span><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Processed on this device</span>
+  </footer>
 </main>
+<dialog id="sheet" aria-label="Package details"></dialog>
 <dialog id="picker" aria-labelledby="pick-title">
   <div class="dialog-head">
-    <h2 id="pick-title">Compare lockfiles</h2>
-    <button id="close" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#close-icon"/></svg></button>
+    <h2 id="pick-title">Open lockfiles</h2>
+    <button class="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#close-icon"/></svg></button>
   </div>
-  <p>Pick two versions of <code>package-lock.json</code>. Each file can be up to 32 MiB.</p>
+  <div class="switch">
+    <button id="pair">Compare two files</button><button id="one">Explore one file</button>
+  </div>
+  <p id="prompt"></p>
   <div id="slots">
-    <label><span>Before</span><input type="file" id="old" accept=".json,application/json"><b id="old-name">Choose or drop file</b></label>
+    <label><span>Before</span><input type="file" id="old" accept=".json,application/json"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><b id="old-name"></b><small id="old-meta"></small></label>
     <button id="swap" aria-label="Swap files" title="Swap files"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg></button>
-    <label><span>After</span><input type="file" id="new" accept=".json,application/json"><b id="new-name">Choose or drop file</b></label>
+    <label><span id="new-label">After</span><input type="file" id="new" accept=".json,application/json"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><b id="new-name"></b><small id="new-meta"></small></label>
   </div>
+  <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Local only · npm v2 or v3 lockfiles · 32 MiB per file</p>
   <p role="alert" id="error"></p>
   <button id="run" disabled>Compare files</button>
 </dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="dialog-head"><h2 id="guide-title">How Locktrail works</h2><button class="close" aria-label="Close"><svg class="icon"><use href="#close-icon"/></svg></button></div>
+  <h3>Start with a package-lock.json file</h3>
+  <p>Look in the main folder of an npm project, beside <code>package.json</code>. This file lists the packages and versions npm resolved. You can drop it anywhere on this page.</p>
+  <h3>Explore one file</h3>
+  <p>A direct dependency is one your project asks for. An indirect dependency comes through another package. Select a row to see the path. Multi-version shows every copy of a package found at different versions. Untraced means no path could be found.</p>
+  <h3>Compare two files</h3>
+  <p>Use an older copy from Git as <b>Before</b> and your current copy as <b>After</b>. Flags highlight downgrades, major changes, new install scripts and source changes. They do not prove a package is unsafe.</p>
+  <h3>Get around</h3>
+  <p>Press <kbd>/</kbd> to search. Use <kbd>↑</kbd> and <kbd>↓</kbd> in the list to move through packages. Press <kbd>Esc</kbd> to close a window or clear the search.</p>
+  <button id="try">Open files</button>
+</dialog>
+<dialog id="exports" aria-labelledby="export-title">
+  <div class="dialog-head"><h2 id="export-title">Export report</h2><button class="close" aria-label="Close"><svg class="icon"><use href="#close-icon"/></svg></button></div>
+  <p id="export-scope"></p>
+  <button id="copy"><svg class="icon"><use href="#copy-icon"/></svg>Copy Markdown</button>
+  <button id="md"><svg class="icon"><use href="#down-icon"/></svg>Save Markdown</button>
+  <p>Full report, including all rows</p>
+  <button id="offline"><svg class="icon"><use href="#down-icon"/></svg>Save interactive HTML</button>
+  <button id="json"><svg class="icon"><use href="#code-icon"/></svg>Save JSON</button>
+  <p class="privacy">Reports contain package names, versions and paths. Check these before sharing.</p>
+</dialog>
+<div id="toast" role="status"></div>
 <noscript>Enable JavaScript to explore this offline report.</noscript>
 <script id="seed" type="application/json">{{DATA}}</script>
 <script>{{CODE}}</script>

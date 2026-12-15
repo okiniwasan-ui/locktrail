@@ -16,9 +16,11 @@ const routes = side => side.trails.map(steps => steps.map(s => s.name));
 
 test('demo reports ten changed locations, ordered with review flags first', () => {
   const report = compare(...demo());
-  assert.deepEqual(report.totals, { added: 4, updated: 4, removed: 2, moved: 0, metadata: 0, flagged: 2 });
+  assert.deepEqual(report.totals, { added: 4, updated: 4, removed: 2, moved: 0, metadata: 0, flagged: 3 });
   assert.equal(report.changes.length, 10);
-  const [script, major] = report.changes;
+  const [script, major, downgrade] = report.changes;
+  assert.deepEqual(downgrade.flags, ['downgrade']);
+  assert.equal(downgrade.name, 'test-pilot');
   assert.deepEqual(script.flags, ['script']);
   assert.deepEqual(major.flags, ['major']);
   assert.deepEqual(routes(script.after), [

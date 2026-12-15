@@ -1,347 +1,329 @@
-import { compare } from '../src/diff.js';
-import { clean, labels, notes, versions, markdown, fieldLabels } from '../src/format.js';
+import { clean, diagnostics, notes, versions, versionText } from '../src/format.js';
+import { categories, filterRows, initialSide, rowsFor, statusLabel } from './view.js';
+import { $, el, press, symbol } from './dom.js';
+import { setupPicker, setupExports } from './files.js';
+import { renderDetail } from './detail.js';
 
-const $ = selector => document.querySelector(selector);
 const seed = JSON.parse($('#seed').textContent);
-const icons = { added: '+', removed: '−', updated: '↻', moved: '↔', metadata: '•' };
-const pageSize = 100;
+const pageSize = 50;
+const mobile = window.matchMedia('(max-width: 880px)');
+const sheet = $('#sheet');
+const panel = $('#inspector');
+const options = ['usage', 'scope', 'reason', 'sort'];
 let report;
-let selected;
-let category;
-let flagged;
-let visible;
+let rows;
 let filtered;
+let currentFile;
+let alternate;
+let original;
+let inventory;
+let category;
+let selected;
 let side;
-let route;
-let copyTimer;
+let page;
 
-function el(tag, className, value) {
-  const item = document.createElement(tag);
-  if (className) item.className = className;
-  if (value !== undefined) item.textContent = clean(value);
-  return item;
-}
+setupExports(() => ({ visible: filtered, report, sample: original && seed.sample, alternate }));
+const openPicker = setupPicker((next, file) => {
+  const previous = currentFile === file && report.mode !== next.mode ? report : null;
+  reset(next, false, file, previous);
+});
 
-function symbol(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const use = document.createElementNS(svg.namespaceURI, 'use');
-  svg.setAttribute('class', 'icon');
-  svg.setAttribute('aria-hidden', 'true');
-  use.setAttribute('href', '#' + name + '-icon');
-  svg.append(use);
-  return svg;
-}
-
-function toggle(title, pressed, click) {
-  const button = el('button', '', title);
-  button.setAttribute('aria-pressed', String(pressed));
-  button.onclick = click;
-  return button;
-}
-
-function reset(next, original = false) {
-  report = next;
-  category = 'all';
-  flagged = false;
-  selected = null;
-  $('#query').value = '';
-  $('#sample').hidden = !original || !seed.sample;
-  $('#restore').hidden = original;
-  const project = p => p.name + (p.version ? ' @ ' + p.version : '');
-  $('#project').textContent = clean(project(report.before) + '  →  ' +
-    (report.before.name === report.after.name && report.after.version
-      ? report.after.version : project(report.after)));
-  $('#flagged span').textContent = `${report.totals.flagged} flagged`;
-  $('#filters').textContent = '';
-  for (const key of ['all', 'added', 'updated', 'removed', 'moved', 'metadata']) {
-    const count = key === 'all' ? report.changes.length : report.totals[key];
-    if (!count && (key === 'moved' || key === 'metadata')) continue;
-    const label = key[0].toUpperCase() + key.slice(1);
-    const button = toggle(label, key === category, () => {
-      category = key;
-      filter();
-    });
-    button.dataset.type = key;
-    button.append(el('span', '', count));
-    $('#filters').append(button);
+function describeProject() {
+  const a = report.before;
+  const b = report.project || report.after;
+  const label = p => p.name + (p.version ? ' ' + p.version : '');
+  let title = label(b);
+  if (a && a.name !== b.name) title = label(a) + ' → ' + label(b);
+  else if (a && a.version !== b.version) title = b.name + ' ' + (a.version || '?') + ' → ' + (b.version || '?');
+  $('#project').textContent = clean(title);
+  $('#installs').textContent = (a ? a.count + ' → ' : '') + b.count + (b.count === 1 ? ' install' : ' installs');
+  const alerts = $('#warnings');
+  alerts.textContent = '';
+  for (const warning of diagnostics(report)) alerts.append(el('p', '', warning));
+  if (a?.unresolved.length || b.unresolved.length) {
+    const details = el('details');
+    details.append(el('summary', '', 'Show missing packages'));
+    for (const input of [a, b]) {
+      if (!input?.unresolved.length) continue;
+      const label = !a ? '' : input === a ? 'Before · ' : 'After · ';
+      for (const { name, parent, kind } of input.unresolved.slice(0, 10)) {
+        details.append(el('p', '', label + name + ' (' + kind + ') requested by ' + (parent || 'the project')));
+      }
+      if (input.unresolved.length > 10) {
+        details.append(el('p', '', label + 'Showing 10 of ' + input.unresolved.length + '. Export JSON for the full list.'));
+      }
+    }
+    alerts.append(details);
   }
+  if (a && a.name !== b.name) alerts.append(el('p', '', 'Project names differ. Check that both files belong to the same project.'));
+}
+
+function groupButtons() {
+  const group = $('#groups');
+  const metrics = categories(report);
+  group.classList.toggle('extra', metrics.length > 5);
+  group.classList.toggle('six', metrics.length === 6);
+  group.classList.toggle('large', metrics.some(([, , count]) => count >= 1000));
+  group.textContent = '';
+  for (const [key, label, count, icon] of metrics) {
+    const button = el('button', 'metric ' + key);
+    button.dataset.type = key;
+    const mark = el('span', 'mark');
+    mark.append(symbol(icon));
+    button.append(mark, el('span', 'metric-name', label), el('strong', '', count));
+    button.onclick = () => {
+      category = category === key ? 'all' : key;
+      filter();
+    };
+    group.append(button);
+  }
+}
+
+function showFilters(show) {
+  $('#filters').setAttribute('aria-expanded', String(show));
+  $('#options').hidden = !show;
+}
+
+function clearFilters() {
+  category = 'all';
+  $('#query').value = '';
+  for (const key of options) $('#' + key).value = '';
   filter();
 }
 
-function matches(c, query) {
-  if (!query) return true;
-  for (const entry of [c.before, c.after]) {
-    if (!entry) continue;
-    if ([entry.package, entry.path, entry.version].some(v => v && v.toLowerCase().includes(query))) return true;
-    if (entry.trails.some(steps => steps.some(s => s.name.toLowerCase().includes(query)))) return true;
-  }
-  return false;
+function reset(next, isOriginal, file = null, other = null) {
+  report = next;
+  alternate = other;
+  currentFile = file;
+  original = isOriginal;
+  inventory = next.mode === 'explore';
+  rows = rowsFor(report);
+  selected = null;
+  $('#title').textContent = inventory ? 'Package explorer' : 'Dependency changes';
+  $('#sample').hidden = !original || !seed.sample;
+  $('#restore').hidden = original;
+  $('#restore').textContent = seed.sample ? 'Back to demo' : 'Reset report';
+  $('#last-col').textContent = inventory ? 'Type' : 'Change';
+  $('#reason').parentNode.hidden = inventory;
+  $('#scope').parentNode.hidden = inventory;
+  $('#sort').options[0].textContent = inventory ? 'Default order' : 'Review priority';
+  press($('#explore'), inventory);
+  press($('#compare'), !inventory);
+  describeProject();
+  groupButtons();
+  showFilters(false);
+  clearFilters();
 }
 
 function filter() {
-  const q = $('#query').value.trim().toLowerCase();
-  filtered = report.changes.filter(c => (category === 'all' || category === c.type)
-    && (!flagged || c.flags.length) && matches(c, q));
-  for (const btn of $('#filters').children) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.type === category));
+  const query = $('#query').value.trim();
+  const settings = { query, group: category };
+  const active = [];
+  for (const key of options) {
+    const select = $('#' + key);
+    settings[key] = select.value;
+    if (select.value) active.push(select.selectedOptions[0].textContent);
   }
-  $('#flagged').setAttribute('aria-pressed', String(flagged));
-  visible = pageSize;
-  if (!filtered.slice(0, visible).includes(selected)) selected = filtered[0];
-  side = selected?.after ? 'after' : 'before';
-  route = 0;
-  $('#list').scrollTop = 0;
+  for (const button of $('#groups').children) press(button, button.dataset.type === category);
+  $('#filters span').textContent = active.length ? `Filters (${active.length})` : 'Filters';
+  $('#active').hidden = !active.length && !query && category === 'all';
+  if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
+  filtered = filterRows(rows, settings);
+  $('#conditions').textContent = [`${filtered.length} of ${rows.length}`, ...active].join(' · ');
+  page = 0;
+  if (!filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
+  side = selected ? initialSide(selected, query) : 'after';
   listRows();
-  inspect();
+  details();
+}
+
+function emptyState() {
+  const box = el('div', 'empty');
+  const hasFilters = rows.length > 0;
+  const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
+  const hint = hasFilters ? 'Try another name or clear the current filters.'
+    : inventory ? 'This file contains no installed packages to show.'
+    : 'The installed packages match on all fields Locktrail checks.';
+  box.append(symbol(hasFilters ? 'search' : 'layers'), el('h3', '', title), el('p', '', hint));
+  const action = el('button', '', hasFilters ? 'Clear filters' : 'Open files');
+  action.onclick = () => hasFilters ? clearFilters() : openPicker(report.mode);
+  box.append(action);
+  return box;
+}
+
+function rowElement(row, index) {
+  const item = row.after || row.before;
+  const button = el('button', 'row');
+  button.dataset.index = String(index);
+  press(button, row === selected);
+  const pkg = el('span', 'pkg');
+  const name = el('strong', '', row.name);
+  name.title = clean(row.name + ' · ' + item.path);
+  pkg.append(name);
+  if (row.flags.length || (inventory && item.script)) {
+    const flag = el('span', 'flag');
+    flag.title = inventory ? 'Install script' : notes(row).join(', ');
+    flag.setAttribute('aria-label', flag.title);
+    flag.append(symbol('flag'));
+    pkg.append(flag);
+  }
+  const descriptor = [];
+  if (item.dev) descriptor.push('Dev only');
+  if (item.devOptional) descriptor.push('Dev and optional');
+  else if (item.optional) descriptor.push('Optional');
+  if (item.versionCount > 1 && inventory) descriptor.push(`${item.versionCount} versions`);
+  if (item.package !== row.name) descriptor.push('Alias for ' + item.package);
+  else if (item.direct) descriptor.push(inventory ? 'Project dependency' : 'Direct');
+  else if (item.parents.length) {
+    const parent = item.parents[0];
+    descriptor.push('Via ' + parent.name + (item.parents.length > 1 ? ` +${item.parents.length - 1}` : ''));
+  } else descriptor.push('No parent recorded');
+  const sub = el('small', '', descriptor.join(' · '));
+  sub.title = sub.textContent;
+  const left = el('span', 'name');
+  left.append(pkg, sub);
+  const version = el('span', 'versions', row.before && row.after ? versions(row) : versionText(item));
+  version.title = version.textContent;
+  const label = statusLabel(row);
+  const kind = inventory ? label.toLowerCase() : row.flags.includes('downgrade') ? 'downgrade' : row.type;
+  const icons = { added: 'plus', updated: 'up', removed: 'minus', metadata: 'edit',
+    moved: 'move', downgrade: 'up', direct: 'box', indirect: 'route', untraced: 'help' };
+  const status = el('span', 'status ' + kind);
+  status.append(symbol(icons[kind]), el('span', '', label));
+  button.append(left, version, status);
+  button.onclick = () => selectRow(row, 'click');
+  return button;
 }
 
 function listRows() {
   const list = $('#list');
   list.textContent = '';
-  if (!filtered.length) {
-    const empty = el('div', 'empty', report.changes.length ? 'No packages match these filters.' : 'No dependency changes detected.');
-    if (report.changes.length) {
-      const clear = el('button', '', 'Clear filters');
-      clear.onclick = () => reset(report, $('#restore').hidden);
-      empty.append(clear);
-    }
-    list.append(empty);
-  }
-  for (const c of filtered.slice(0, visible)) {
-    const row = el('button', 'row');
-    row.setAttribute('aria-pressed', String(selected === c));
-    const name = el('span', 'pkg');
-    const title = el('strong', '', c.name);
-    title.title = clean((c.after || c.before).path);
-    name.append(title);
-    if (c.flags.length) {
-      const flag = el('span', 'flag');
-      flag.title = notes(c).join(', ');
-      flag.setAttribute('aria-label', flag.title);
-      flag.append(symbol('flag'));
-      name.append(flag);
-    }
-    const version = el('span', 'versions', c.before && c.after
-      ? versions(c) : (c.after || c.before).version ?? 'Unknown');
-    version.title = version.textContent;
-    const status = el('span', 'status ' + c.type);
-    status.append(el('b', '', icons[c.type]), el('span', '', c.type));
-    row.append(name, version, status);
-    row.onclick = () => {
-      selected = c;
-      side = c.after ? 'after' : 'before';
-      route = 0;
-      for (const sibling of list.children) sibling.setAttribute('aria-pressed', String(row === sibling));
-      inspect();
-      if (window.innerWidth <= 820) {
-        $('#inspector').focus({ preventScroll: true });
-        $('#inspector').scrollIntoView({ block: 'start' });
-      }
-    };
-    list.append(row);
-  }
-  $('#more').hidden = filtered.length <= visible;
-  const shown = Math.min(visible, filtered.length);
-  $('#count').textContent = `Showing ${shown} of ${filtered.length} changes`;
+  const start = page * pageSize;
+  filtered.slice(start, start + pageSize).forEach((row, offset) =>
+    list.append(rowElement(row, start + offset)));
+  if (!filtered.length) list.append(emptyState());
+  list.scrollTop = 0;
+  const count = filtered.length;
+  const range = count > pageSize ? `${start + 1}–${Math.min(count, start + pageSize)} of ` : '';
+  const noun = inventory ? 'installation' : 'change';
+  $('#count').textContent = `${range}${count} ${noun}${count === 1 ? '' : 's'}`;
+  $('#pages').hidden = count <= pageSize;
+  $('#page').textContent = `${page + 1} / ${Math.ceil(count / pageSize)}`;
+  $('#prev').disabled = page === 0;
+  $('#next').disabled = start + pageSize >= count;
 }
 
-const explanations = {
-  script: 'npm reports an install hook for this package. Review the hook before installing.',
-  major: 'The major version changed. Check the migration notes for breaking changes.',
-  source: 'The resolved location or integrity hash changed at the same version.',
-};
-
-function tier(steps, last) {
-  const row = el('div', 'tier' + (steps.length === 2 ? ' fork' : '') + (last ? ' target' : ''));
-  for (const step of steps) {
-    const node = el('div', 'node');
-    node.title = clean(step.path);
-    const name = el('strong', '', step.name);
-    const info = [step.version || '?'];
-    if (step.kind !== 'runtime') info.push(step.kind);
-    node.append(name, el('span', '', info.join(' · ')));
-    row.append(node);
-  }
-  return row;
-}
-
-function diagram(entry) {
-  const { trails, omitted } = entry;
-  const box = el('div', 'diagram');
-  if (!trails.length) {
-    box.append(el('div', 'untraced', omitted ? 'Route exceeds the display limit.' : 'No route to the project root was found.'));
-    return box;
-  }
-  // Merge two roots only when every subsequent step is the same installed copy.
-  const [a, b] = trails;
-  const fork = trails.length === 2 && a.length > 1 && a.length === b.length &&
-    a.slice(1).every((s, i) => s.path === b[i + 1].path && s.kind === b[i + 1].kind);
-  if (!fork && trails.length > 1) {
-    const choose = el('select', 'choose');
-    choose.setAttribute('aria-label', 'Dependency route');
-    trails.forEach((steps, i) => choose.append(new Option(`${i + 1}. Via ${clean(steps[0].name)}`, String(i))));
-    choose.value = String(route);
-    choose.onchange = () => { route = Number(choose.value); inspect(); $('#inspector select')?.focus(); };
-    box.append(choose);
-  }
-  const steps = trails[route];
-  steps.forEach((s, i) => {
-    box.append(tier(fork && !i ? [a[0], b[0]] : [s], i === steps.length - 1));
+function details() {
+  const index = filtered.indexOf(selected);
+  const related = inventory && selected?.after.versionCount > 1
+    ? rows.filter(r => r.after.package === selected.after.package) : [];
+  renderDetail(panel, selected, {
+    side, index, count: filtered.length, related,
+    changeSide(value) {
+      side = value;
+      details();
+      panel.querySelector('.switch [aria-pressed="true"]').focus({ preventScroll: true });
+    },
+    move(step) { selectRow(filtered[index + step], 'detail', step); },
+    close: mobile.matches ? () => sheet.close() : null,
+    select(row) {
+      if (!filtered.includes(row)) clearFilters();
+      selectRow(row, 'detail');
+    },
   });
-  if (omitted) box.append(el('small', '', `${omitted} more route(s) omitted`));
-  return box;
 }
 
-function inspect() {
-  const panel = $('#inspector');
-  panel.textContent = '';
-  if (!selected) {
-    panel.append(el('p', 'empty', 'Select a change to trace its dependencies.'));
-    return;
+function selectRow(row, source, step = 0) {
+  if (!row) return;
+  selected = row;
+  side = initialSide(row, $('#query').value);
+  const index = filtered.indexOf(row);
+  const targetPage = Math.floor(index / pageSize);
+  if (targetPage !== page) {
+    page = targetPage;
+    listRows();
   }
-  const c = selected;
-  const entry = c[side];
-  const head = el('div', 'detail-head');
-  const title = el('h2');
-  title.append(symbol('box'), el('span', '', c.name));
-  head.append(title);
-  const tags = [entry.direct ? 'Direct' : 'Transitive'];
-  if (entry.dev) tags.push('Dev only');
-  if (entry.package !== c.name) tags.push('Alias for ' + entry.package);
-  const detailVersion = c.before && c.after ? versions(c)
-    : (c.after ? 'Added ' : 'Removed ') + (entry.version || '?');
-  head.append(el('div', 'sub', tags.join(' · ') + ' · ' + detailVersion));
-  panel.append(head);
-  for (const flag of c.flags) {
-    const note = el('div', 'note');
-    const label = el('strong');
-    label.append(symbol('flag'), el('span', '', labels[flag]));
-    note.append(label, el('p', '', explanations[flag]));
-    panel.append(note);
+  for (const button of $('#list').children) press(button, Number(button.dataset.index) === index);
+  const trigger = $('#list [aria-pressed="true"]');
+  if (source === 'keyboard') trigger.focus();
+  if (source === 'page') {
+    trigger.focus({ preventScroll: true });
+    if (mobile.matches) $('.columns').scrollIntoView();
   }
-  if (c.after && c.before) {
-    const tabs = el('div', 'switch');
-    for (const name of ['before', 'after']) {
-      tabs.append(toggle(name === 'before' ? 'Before' : 'After', side === name, () => {
-        side = name;
-        route = 0;
-        inspect();
-        panel.querySelector('[aria-pressed="true"]').focus();
-      }));
+  if (source === 'detail' && !mobile.matches) {
+    const list = $('#list');
+    const y = trigger.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (y < 0 || y + trigger.offsetHeight > list.clientHeight) list.scrollTop += y - list.clientHeight / 2;
+  }
+  details();
+  if (mobile.matches && (source === 'click' || source === 'detail')) {
+    if (!sheet.open) {
+      sheet.append(panel);
+      sheet.showModal();
     }
-    panel.append(tabs);
+    sheet.scrollTop = 0;
   }
-  const header = el('div', 'diagram-title');
-  const n = entry.trails.length + entry.omitted;
-  header.append(el('h3', '', 'Dependency paths'), el('span', '', `${n} route${n === 1 ? '' : 's'}`));
-  panel.append(header, diagram(entry));
-  const detail = el('div', 'details');
-  detail.append(el('span', '', 'Installed at'), el('code', '', entry.path));
-  if (c.fields.length) {
-    detail.append(el('span', '', 'Changed fields'), el('div', '', c.fields.map(f => fieldLabels[f]).join(', ')));
+  if (source === 'detail') {
+    const control = panel.querySelectorAll('.actions button')[step > 0 ? 1 : 0];
+    (control.disabled ? panel.querySelector('.actions button:not(:disabled)') : control)?.focus({ preventScroll: true });
   }
-  panel.append(detail);
 }
 
-function download(data, name, type) {
-  const link = el('a');
-  link.href = URL.createObjectURL(new Blob([data], { type }));
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-$('#json').onclick = () => download(JSON.stringify(report, null, 2) + '\n', 'locktrail.json', 'application/json');
-$('#copy').onclick = async () => {
-  const md = markdown(report);
-  const label = $('#copy span');
-  try {
-    await navigator.clipboard.writeText(md);
-    label.textContent = 'Copied';
-  } catch {
-    download(md, 'locktrail.md', 'text/markdown');
-    label.textContent = 'Saved Markdown';
-  }
-  clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => { label.textContent = 'Copy Markdown'; }, 2200);
+sheet.onclose = () => {
+  $('#dock').append(panel);
+  $('#list [aria-pressed="true"]')?.focus({ preventScroll: true });
 };
-const small = window.matchMedia('(max-width: 620px)');
-function updateSearchHint() {
-  $('#query').placeholder = small.matches ? 'Search packages' : 'Find a package or dependency path';
+function resize() {
+  if (!mobile.matches && sheet.open) sheet.close();
+  $('#query').placeholder = mobile.matches ? 'Search packages' : 'Search packages, paths or versions';
+  details();
 }
-small.addEventListener('change', updateSearchHint);
-updateSearchHint();
+mobile.addEventListener('change', resize);
+
+for (const mode of ['compare', 'explore']) {
+  $('#' + mode).onclick = () => {
+    if (mode === report.mode) return;
+    if (alternate?.mode === mode) {
+      reset(alternate, original, currentFile, report);
+    } else {
+      openPicker(mode, currentFile);
+      if (currentFile && mode === 'explore') $('#run').click();
+    }
+  };
+}
+
+$('#open').onclick = () => openPicker(report.mode);
+$('#help').onclick = () => $('#guide').showModal();
+$('#try').onclick = () => { $('#guide').close(); openPicker(report.mode); };
+$('#restore').onclick = () => reset(seed.report, true, null, seed.alternate);
+for (const btn of document.querySelectorAll('button.close')) btn.onclick = () => btn.closest('dialog').close();
 $('#query').oninput = filter;
-$('#flagged').onclick = () => { flagged = !flagged; filter(); };
-$('#more').onclick = () => { visible += pageSize; listRows(); };
-$('#restore').onclick = () => reset(seed.report, true);
+$('#filters').onclick = () => showFilters($('#options').hidden);
+for (const key of options) $('#' + key).onchange = filter;
+$('#clear').onclick = () => { clearFilters(); $('#query').focus(); };
+$('#prev').onclick = () => selectRow(filtered[(page - 1) * pageSize], 'page');
+$('#next').onclick = () => selectRow(filtered[(page + 1) * pageSize], 'page');
+
 document.addEventListener('keydown', event => {
-  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !$('#picker').open &&
-      event.target !== $('#query')) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  if ($('dialog[open]') && !sheet.open) return;
+  if (event.key === '/' && !sheet.open && event.target !== $('#query')) {
     event.preventDefault();
     $('#query').focus();
   }
-});
-
-const files = { old: null, new: null };
-const picker = $('#picker');
-function updateSlots() {
-  for (const id of ['old', 'new']) {
-    $('#' + id + '-name').textContent = clean(files[id]?.name || 'Choose or drop file');
-    $('#' + id).parentNode.classList.toggle('filled', Boolean(files[id]));
+  if (event.target === $('#query') && event.key === 'Escape') {
+    $('#query').value = '';
+    filter();
   }
-  $('#error').textContent = '';
-  $('#run').disabled = !files.old || !files.new;
-}
-
-$('#open').onclick = () => {
-  files.old = files.new = null;
-  updateSlots();
-  picker.showModal();
-};
-$('#close').onclick = () => picker.close();
-$('#swap').onclick = () => {
-  [files.old, files.new] = [files.new, files.old];
-  updateSlots();
-};
-for (const id of ['old', 'new']) {
-  const input = $('#' + id);
-  const slot = input.parentNode;
-  input.onchange = () => {
-    if (input.files[0]) files[id] = input.files[0];
-    input.value = '';
-    updateSlots();
-  };
-  slot.ondragover = event => { event.preventDefault(); slot.classList.add('hover'); };
-  slot.ondragleave = () => slot.classList.remove('hover');
-  slot.ondrop = event => {
+  if (event.target === $('#query') && ['ArrowDown', 'Enter'].includes(event.key)) {
     event.preventDefault();
-    slot.classList.remove('hover');
-    if (event.dataTransfer.files[0]) files[id] = event.dataTransfer.files[0];
-    updateSlots();
-  };
-}
-
-async function loadFile(file, label) {
-  if (file.size > 32 * 1024 * 1024) throw new Error(label + ' file exceeds 32 MiB.');
-  try { return JSON.parse(await file.text()); }
-  catch { throw new Error(label + ' file could not be read as JSON.'); }
-}
-
-$('#run').onclick = async () => {
-  const [oldFile, newFile] = [files.old, files.new];
-  $('#run').disabled = true;
-  try {
-    const pair = await Promise.all([loadFile(oldFile, 'Before'), loadFile(newFile, 'After')]);
-    if (!picker.open || oldFile !== files.old || newFile !== files.new) return;
-    reset(compare(...pair));
-    picker.close();
-  } catch (error) {
-    $('#error').textContent = clean(error.message);
-  } finally {
-    $('#run').disabled = !files.old || !files.new;
+    selectRow(filtered[0], event.key === 'Enter' ? 'click' : 'keyboard');
   }
-};
-reset(seed.report, true);
+  const row = event.target.closest('.row');
+  if (row && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+    event.preventDefault();
+    selectRow(filtered[Number(row.dataset.index) + (event.key === 'ArrowDown' ? 1 : -1)], 'keyboard');
+  }
+});
+reset(seed.report, true, null, seed.alternate);
+resize();

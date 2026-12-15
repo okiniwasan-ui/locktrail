@@ -10,9 +10,12 @@ Use Node.js 20 or newer and Git. There are no dependencies to install.
 npm test
 npm run build
 node bin/locktrail.js --demo --format markdown
+node bin/locktrail.js --demo --explore --format json
 ```
 
 Open `locktrail.html`, search for `image-core` and verify that three rows remain. The `pixel-engine` entry should show two incoming routes. Then compare the bundled files in reverse order and confirm that the same package appears under **Removed**.
+
+Switch to **Explore** and select **Multi-version**. Check that you can navigate between both `color-math` versions at a phone width. Save the interactive HTML, open it offline and verify it contains the full inventory. The Markdown export should reflect your active filters.
 
 ## Where to make a change
 
@@ -20,9 +23,12 @@ Open `locktrail.html`, search for `image-core` and verify that three rows remain
 | --- | --- |
 | Package resolution and path search | `src/graph.js` |
 | Pairing, change detection and policies | `src/diff.js` |
+| Version ordering | `src/version.js` |
 | Terminal and Markdown reports | `src/format.js` |
 | Git, files and command-line parsing | `src/input.js`, `bin/locktrail.js` |
-| Standalone viewer | `web/`, `src/html.js` |
+| Filters, search and path explanations | `web/view.js` |
+| Viewer layout, controls and package details | `web/template.html`, `web/style.css`, `web/app.js`, `web/detail.js` |
+| Local files, exports and standalone build | `web/files.js`, `web/dom.js`, `src/html.js` |
 | GitHub Action | `action.yml`, `scripts/summary.sh` |
 
 Add a failing test before fixing a regression. For example, start with `lock()` in `test/diff.test.js`, add only the parents and target involved, then assert the exact route. Use temporary local repositories for Git tests.

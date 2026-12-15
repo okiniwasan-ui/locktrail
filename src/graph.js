@@ -2,7 +2,7 @@
 // Lookups only touch the JSON index. They never read nodes from the filesystem.
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isInstalled = path => /(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+$/.test(path);
-const installName = path => path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+const installName = path => path.split(/(?:^|\/)node_modules\//).pop();
 
 function normalizeTarget(path) {
   const parts = [];
@@ -38,7 +38,10 @@ function declarations(info, includeDev) {
   for (const [field, kind] of types) {
     if (!Object.prototype.hasOwnProperty.call(info, field)) continue;
     if (!record(info[field])) throw new Error(`Invalid ${field} map in lockfile.`);
-    for (const key of Object.keys(info[field])) deps.set(key, kind);
+    for (const key of Object.keys(info[field])) {
+      if (typeof info[field][key] !== 'string') throw new Error(`Invalid entry in ${field}.`);
+      deps.set(key, kind);
+    }
   }
   return deps;
 }
@@ -55,7 +58,7 @@ function validate(lock) {
         throw new Error(`Invalid ${key} in lockfile package.`);
       }
     }
-    for (const key of ['dev', 'link', 'hasInstallScript']) {
+    for (const key of ['dev', 'optional', 'devOptional', 'link', 'hasInstallScript']) {
       if (key in info && typeof info[key] !== 'boolean') {
         throw new Error(`Invalid ${key} flag in lockfile package.`);
       }
@@ -105,7 +108,7 @@ export function graph(lock) {
     if (!path || info.link) continue;
     const pkg = isInstalled(path);
     const name = pkg ? installName(path) : info.name || path;
-    const node = { path, name, info, parents: [], starts: [], local: !pkg };
+    const node = { path, name, info, parents: [], starts: [], local: !pkg, workspace: false };
     nodes.set(path, node);
     if (pkg) installed.set(path, node);
   }
@@ -118,14 +121,24 @@ export function graph(lock) {
     if (Array.isArray(workspaces) && target.local && !target.path.startsWith('../') &&
         workspaceMatch(workspaces, target.path) &&
         path === 'node_modules/' + installName(path)) {
+      target.workspace = true;
       target.starts.push({ name: installName(path), kind: 'workspace' });
     }
   }
 
+  // Do not attribute a dependency to the project through an external
+  // file: library's own development tools. Workspaces are project roots.
+  const unresolved = [];
   function connect(parent, info) {
-    for (const [name, kind] of declarations(info, !parent || parent.local)) {
+    for (const [name, kind] of declarations(info, !parent || parent.workspace)) {
       const child = lookup(nodes, parent?.path || '', name);
-      if (!child || child === parent) continue;
+      if (!child) {
+        if (kind === 'runtime' || kind === 'dev') {
+          unresolved.push({ parent: parent?.path || '', name, kind });
+        }
+        continue;
+      }
+      if (child === parent) continue;
       if (parent) child.parents.push({ parent, kind, name });
       else {
         const existing = child.starts.findIndex(start => start.name === name);
@@ -137,8 +150,27 @@ export function graph(lock) {
   connect(null, root);
   for (const node of new Set(nodes.values())) connect(node, node.info);
 
+  const versions = new Map();
+  for (const node of installed.values()) {
+    const key = node.info.name || node.name;
+    if (!versions.has(key)) versions.set(key, new Set());
+    if (node.info.version) versions.get(key).add(node.info.version);
+  }
+  for (const node of installed.values()) {
+    node.versionCount = versions.get(node.info.name || node.name).size;
+  }
   const name = root.name || (typeof lock.name === 'string' && lock.name) || 'project';
-  return { installed, project: { name, version: root.version ?? null, count: installed.size } };
+  const version = root.version || (typeof lock.version === 'string' && lock.version) || null;
+  return { installed, project: { name, version, count: installed.size, unresolved } };
+}
+
+// Compare the immediate edges independently of the 12 displayed trails.
+// A parent's version bump alone does not change which package requested us.
+export function requesters(node) {
+  return [
+    ...node.starts.map(({ kind }) => ({ name: null, path: '', kind })),
+    ...node.parents.map(({ parent, kind }) => ({ name: parent.name, path: parent.path, kind })),
+  ];
 }
 
 // One reverse breadth-first search finds a shortest trail for each direct

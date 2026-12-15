@@ -1,4 +1,5 @@
-import { graph, trace } from './graph.js';
+import { graph, trace, requesters } from './graph.js';
+import { versionDelta } from './version.js';
 
 function snapshot(node) {
   if (!node) return null;
@@ -8,6 +9,10 @@ function snapshot(node) {
     package: node.info.name || node.name,
     version: node.info.version ?? null,
     dev: node.info.dev === true,
+    optional: node.info.optional === true,
+    devOptional: node.info.devOptional === true,
+    versionCount: node.versionCount,
+    parents: requesters(node),
     script: node.info.hasInstallScript === true,
     direct: node.starts.length !== 0,
     ...trace(node),
@@ -47,8 +52,11 @@ function* pairs(before, after) {
   }
 }
 
-function major(version) {
-  return /^v?(\d+)\.\d+\.\d+(?:[-+].*)?$/.exec(version ?? '')?.[1];
+function sameRequesters(before, after) {
+  const a = requesters(before);
+  const b = requesters(after);
+  return a.length === b.length && a.every((item, i) =>
+    item.path === b[i].path && item.kind === b[i].kind && item.name === b[i].name);
 }
 
 function describe(before, after) {
@@ -56,6 +64,7 @@ function describe(before, after) {
   const b = after?.info;
   const flags = [];
   const fields = [];
+  let delta = null;
   let type;
   if (b?.hasInstallScript && !a?.hasInstallScript) flags.push('script');
   if (!before) type = 'added';
@@ -65,24 +74,26 @@ function describe(before, after) {
     if (!samePackage) fields.push('package');
     if (a.version !== b.version) {
       fields.push('version');
-      const from = major(a.version);
-      const to = major(b.version);
-      if (samePackage && from && to && from !== to) flags.push('major');
+      if (samePackage) delta = versionDelta(a.version, b.version);
+      if (delta?.level === 'major') flags.push('major');
+      if (delta?.direction === 'downgrade') flags.push('downgrade');
     } else if (samePackage && (a.resolved !== b.resolved || a.integrity !== b.integrity)) {
       flags.push('source');
       if (a.resolved !== b.resolved) fields.push('resolved');
       if (a.integrity !== b.integrity) fields.push('integrity');
     }
-    if (Boolean(a.dev) !== Boolean(b.dev)) fields.push('dev');
-    if (Boolean(a.hasInstallScript) !== Boolean(b.hasInstallScript)) fields.push('hasInstallScript');
+    for (const field of ['dev', 'optional', 'devOptional', 'hasInstallScript']) {
+      if (Boolean(a[field]) !== Boolean(b[field])) fields.push(field);
+    }
     if (Boolean(before.starts.length) !== Boolean(after.starts.length)) fields.push('direct');
+    else if (!sameRequesters(before, after)) fields.push('parents');
     if (before.path !== after.path) fields.push('path');
     if (!fields.length) return null;
     type = fields.includes('path') ? 'moved'
       : fields.includes('version') || !samePackage ? 'updated' : 'metadata';
   }
   return {
-    name: (after || before).name, type, flags, fields,
+    name: (after || before).name, type, flags, fields, delta,
     before: snapshot(before), after: snapshot(after),
   };
 }
@@ -91,7 +102,8 @@ function priority(change) {
   if (change.flags.includes('script')) return 0;
   if (change.flags.includes('source')) return 1;
   if (change.flags.includes('major')) return 2;
-  return 3;
+  if (change.flags.includes('downgrade')) return 3;
+  return 4;
 }
 const compareStrings = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -109,12 +121,34 @@ export function compare(beforeLock, afterLock) {
   }
   changes.sort((a, b) => priority(a) - priority(b) || compareStrings(a.name, b.name) ||
     compareStrings((a.after || a.before).path, (b.after || b.before).path));
-  return { schemaVersion: 1, before: before.project, after: after.project, totals, changes };
+  return { schemaVersion: 1, mode: 'compare', before: before.project, after: after.project, totals, changes };
 }
 
-export const policies = ['any', 'added', 'major', 'script', 'source'];
+export function scopeOf(entry) {
+  if (entry.direct) return 'direct';
+  return entry.trails.length || entry.omitted ? 'indirect' : 'untraced';
+}
+
+// A snapshot is not a diff against an empty project. In particular, a
+// recorded install hook does not imply a newly introduced script.
+export function explore(lock) {
+  const { installed, project } = graph(lock);
+  const packages = Array.from(installed.values(), snapshot);
+  const totals = { direct: 0, indirect: 0, untraced: 0, dev: 0, scripts: 0, multiple: 0 };
+  for (const entry of packages) {
+    totals[scopeOf(entry)]++;
+    if (entry.dev) totals.dev++;
+    if (entry.script) totals.scripts++;
+    if (entry.versionCount > 1) totals.multiple++;
+  }
+  packages.sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.path, b.path));
+  return { schemaVersion: 1, mode: 'explore', project, totals, packages };
+}
+
+export const policies = ['any', 'added', 'major', 'script', 'source', 'downgrade'];
 
 export function fails(report, rules) {
+  if (report.mode === 'explore') throw new Error('Change policies require a comparison.');
   for (const rule of rules) {
     if (!policies.includes(rule)) throw new Error(`Unknown --fail-on rule: ${rule}`);
   }

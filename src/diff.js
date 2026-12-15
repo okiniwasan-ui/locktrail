@@ -1,5 +1,6 @@
 import { graph, trace, requesters } from './graph.js';
 import { versionDelta } from './version.js';
+import { matchesPackage, packageQuery } from './query.js';
 
 function snapshot(node) {
   if (!node) return null;
@@ -12,6 +13,7 @@ function snapshot(node) {
     optional: node.info.optional === true,
     devOptional: node.info.devOptional === true,
     versionCount: node.versionCount,
+    copyCount: node.copyCount,
     parents: requesters(node),
     script: node.info.hasInstallScript === true,
     direct: node.starts.length !== 0,
@@ -26,7 +28,7 @@ function identity(node) {
 function uniqueUnmatched(from, to) {
   const groups = new Map();
   for (const [path, node] of from) {
-    if (to.has(path)) continue;
+    if (to.has(path) || !node.info.version) continue;
     const key = identity(node);
     groups.set(key, groups.has(key) ? null : node);
   }
@@ -71,7 +73,10 @@ function describe(before, after) {
   else if (!after) type = 'removed';
   else {
     const samePackage = (a.name || before.name) === (b.name || after.name);
-    if (!samePackage) fields.push('package');
+    if (!samePackage) {
+      fields.push('package');
+      flags.push('alias');
+    }
     if (a.version !== b.version) {
       fields.push('version');
       if (samePackage) delta = versionDelta(a.version, b.version);
@@ -100,7 +105,7 @@ function describe(before, after) {
 
 function priority(change) {
   if (change.flags.includes('script')) return 0;
-  if (change.flags.includes('source')) return 1;
+  if (change.flags.includes('source') || change.flags.includes('alias')) return 1;
   if (change.flags.includes('major')) return 2;
   if (change.flags.includes('downgrade')) return 3;
   return 4;
@@ -111,10 +116,24 @@ export function compare(beforeLock, afterLock) {
   const before = graph(beforeLock);
   const after = graph(afterLock);
   const changes = [];
+  const remaining = new Map();
   const totals = { added: 0, updated: 0, removed: 0, moved: 0, metadata: 0, flagged: 0 };
   for (const [a, b] of pairs(before.installed, after.installed)) {
     const change = describe(a, b);
     if (!change) continue;
+    if (change.type === 'removed') {
+      const name = change.before.package;
+      if (!remaining.has(name)) {
+        const group = after.copies.get(name);
+        // Bound repeated data in the serialized report when many copies disappear.
+        remaining.set(name, {
+          count: group?.count || 0, unknown: group?.unknown || 0,
+          versionCount: group?.versions.size || 0,
+          versions: group ? [...group.versions].sort().slice(0, 4) : [],
+        });
+      }
+      change.remaining = remaining.get(name);
+    }
     changes.push(change);
     totals[change.type]++;
     if (change.flags.length) totals.flagged++;
@@ -131,9 +150,17 @@ export function scopeOf(entry) {
 
 // A snapshot is not a diff against an empty project. In particular, a
 // recorded install hook does not imply a newly introduced script.
-export function explore(lock) {
+export function explore(lock, { why } = {}) {
   const { installed, project } = graph(lock);
-  const packages = Array.from(installed.values(), snapshot);
+  const query = why === undefined ? null : packageQuery(why);
+  if (query && !query.name) throw new Error('Provide a package name or name@version.');
+  const packages = [];
+  for (const node of installed.values()) {
+    if (query && !matchesPackage({
+      name: node.name, package: node.info.name || node.name, version: node.info.version,
+    }, query)) continue;
+    packages.push(snapshot(node));
+  }
   const totals = { direct: 0, indirect: 0, untraced: 0, dev: 0, scripts: 0, multiple: 0 };
   for (const entry of packages) {
     totals[scopeOf(entry)]++;
@@ -142,10 +169,11 @@ export function explore(lock) {
     if (entry.versionCount > 1) totals.multiple++;
   }
   packages.sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.path, b.path));
-  return { schemaVersion: 1, mode: 'explore', project, totals, packages };
+  return { schemaVersion: 1, mode: 'explore', project, totals, packages,
+    ...(query && { why: why.trim() }) };
 }
 
-export const policies = ['any', 'added', 'major', 'script', 'source', 'downgrade'];
+export const policies = ['any', 'added', 'major', 'script', 'source', 'alias', 'downgrade'];
 
 export function fails(report, rules) {
   if (report.mode === 'explore') throw new Error('Change policies require a comparison.');

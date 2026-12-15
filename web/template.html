@@ -44,8 +44,8 @@
       </svg>Locktrail
     </div>
     <nav aria-label="Report mode">
-      <button id="compare"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare</button>
-      <button id="explore"><svg class="icon" aria-hidden="true"><use href="#route-icon"/></svg>Explore</button>
+      <button id="compare" title="What changed between two lockfiles?"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare</button>
+      <button id="explore" title="Why is a package in this lockfile?"><svg class="icon" aria-hidden="true"><use href="#route-icon"/></svg>Explore</button>
     </nav>
     <div class="actions">
       <button id="help" aria-label="How it works" title="How it works"><svg class="icon" aria-hidden="true"><use href="#help-icon"/></svg><span>How it works</span></button>
@@ -53,6 +53,16 @@
     </div>
   </div>
 </header>
+<aside id="story" hidden aria-label="Sample investigations">
+  <div class="wrap">
+    <p><b>Try the sample</b> or open your own npm lockfile. Files stay in your browser.</p>
+    <div class="examples">
+      <button data-mode="compare" data-reason="downgrade"><svg class="icon" aria-hidden="true"><use href="#flag-icon"/></svg>Find a downgrade</button>
+      <button data-mode="explore" data-query="color-math"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg>Trace two versions</button>
+      <!-- Hosted example link -->
+    </div>
+  </div>
+</aside>
 <main class="wrap">
   <div class="heading">
     <div class="intro">
@@ -70,7 +80,7 @@
     <section class="results panel" aria-label="Packages">
       <div class="tools">
         <label class="finder"><svg class="icon" aria-hidden="true"><use href="#search-icon"/></svg>
-          <input type="search" id="query" placeholder="Search packages, paths or versions" aria-label="Search packages, paths or versions" autocomplete="off" spellcheck="false">
+          <input type="search" id="query" placeholder="Search a package, name@version or path" aria-label="Search packages, versions or paths" autocomplete="off" autocapitalize="off" spellcheck="false">
           <kbd>/</kbd>
         </label>
         <button id="filters" aria-expanded="false" aria-controls="options"><svg class="icon" aria-hidden="true"><use href="#filter-icon"/></svg><span>Filters</span></button>
@@ -78,10 +88,17 @@
       <div id="options" hidden>
         <label>Dependency<select id="scope"><option value="">All types</option><option value="direct">Direct</option><option value="indirect">Indirect</option><option value="untraced">Untraced</option></select></label>
         <label>Usage<select id="usage"><option value="">All packages</option><option value="runtime">Exclude dev only</option><option value="dev">Dev only</option><option value="optional">Optional</option></select></label>
-        <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="parents">Changed usage</option></select></label>
+        <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="alias">Alias changes</option><option value="parents">Changed usage</option><option value="remaining">Removed but still installed</option></select></label>
         <label>Sort by<select id="sort"><option value="">Review priority</option><option value="name">Package A–Z</option><option value="direct">Direct first</option><option value="routes">Most paths</option></select></label>
       </div>
-      <div id="active" hidden><span id="conditions"></span><button class="link" id="clear">Clear all</button></div>
+      <div id="active" hidden>
+        <select id="match" aria-label="Search in" hidden>
+          <option value="">Names &amp; paths</option>
+          <option value="exact">Exact name</option>
+          <option value="target">Actual package</option>
+        </select>
+        <span id="conditions"></span><button class="link" id="clear">Clear all</button>
+      </div>
       <div class="columns"><span>Package</span><span>Version</span><span id="last-col">Change</span></div>
       <div id="list" aria-label="Package results"></div>
       <div class="result-foot">
@@ -110,25 +127,32 @@
     <button id="pair">Compare two files</button><button id="one">Explore one file</button>
   </div>
   <p id="prompt"></p>
+  <details id="baseline">
+    <summary>Where do I get the older file?</summary>
+    <p>For uncommitted changes, run this from the project root in a Git checkout. Choose a fresh filename to avoid overwriting an existing file.</p>
+    <code>git show HEAD:package-lock.json &gt; before.json</code>
+    <p>Choose <b>before.json</b> under Before and your current <b>package-lock.json</b> under After. For the previous commit, use <code>HEAD^</code> in place of <code>HEAD</code>.</p>
+  </details>
   <div id="slots">
     <label><span>Before</span><input type="file" id="old" accept=".json,application/json"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><b id="old-name"></b><small id="old-meta"></small></label>
     <button id="swap" aria-label="Swap files" title="Swap files"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg></button>
     <label><span id="new-label">After</span><input type="file" id="new" accept=".json,application/json"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><b id="new-name"></b><small id="new-meta"></small></label>
   </div>
-  <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Local only · npm v2 or v3 lockfiles · 32 MiB per file</p>
+  <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Files stay on this device · npm lockfile v2 or v3 · Up to 32 MiB each</p>
   <p role="alert" id="error"></p>
   <button id="run" disabled>Compare files</button>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="dialog-head"><h2 id="guide-title">How Locktrail works</h2><button class="close" aria-label="Close"><svg class="icon"><use href="#close-icon"/></svg></button></div>
-  <h3>Start with a package-lock.json file</h3>
-  <p>Look in the main folder of an npm project, beside <code>package.json</code>. This file lists the packages and versions npm resolved. You can drop it anywhere on this page.</p>
-  <h3>Explore one file</h3>
-  <p>A direct dependency is one your project asks for. An indirect dependency comes through another package. Select a row to see the path. Multi-version shows every copy of a package found at different versions. Untraced means no path could be found.</p>
-  <h3>Compare two files</h3>
-  <p>Use an older copy from Git as <b>Before</b> and your current copy as <b>After</b>. Flags highlight downgrades, major changes, new install scripts and source changes. They do not prove a package is unsafe.</p>
-  <h3>Get around</h3>
-  <p>Press <kbd>/</kbd> to search. Use <kbd>↑</kbd> and <kbd>↓</kbd> in the list to move through packages. Press <kbd>Esc</kbd> to close a window or clear the search.</p>
+  <h3>Why is a package here?</h3>
+  <p>Drop your project’s <code>package-lock.json</code> onto the page to <b>Explore</b> it. Select a row and read the diagram from top to bottom. Your project requests direct packages itself. Other packages bring in indirect ones. <b>Untraced</b> means Locktrail couldn’t find a path.</p>
+  <h3>Which version am I using?</h3>
+  <p>Search for a name like <code>color-math</code>. Choose <b>Exact name</b> to hide packages that only mention it in a path. <b>Actual package</b> groups copies by the package an alias points to. Use <code>color-math@1.8.0</code> to find one version.</p>
+  <h3>What changed after an update?</h3>
+  <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
+  <h3>What deserves a second look?</h3>
+  <p><b>Flagged</b> highlights new install scripts, major version changes, downgrades, changed alias targets and changes to a source at the same version. A flag alone doesn’t tell you whether a package is safe.</p>
+  <p>Press <kbd>/</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to move through rows and <kbd>Esc</kbd> to clear a search or close a dialog.</p>
   <button id="try">Open files</button>
 </dialog>
 <dialog id="exports" aria-labelledby="export-title">
@@ -136,7 +160,7 @@
   <p id="export-scope"></p>
   <button id="copy"><svg class="icon"><use href="#copy-icon"/></svg>Copy Markdown</button>
   <button id="md"><svg class="icon"><use href="#down-icon"/></svg>Save Markdown</button>
-  <p>Full report, including all rows</p>
+  <p>Full report · All rows in this mode, even when filtered</p>
   <button id="offline"><svg class="icon"><use href="#down-icon"/></svg>Save interactive HTML</button>
   <button id="json"><svg class="icon"><use href="#code-icon"/></svg>Save JSON</button>
   <p class="privacy">Reports contain package names, versions and paths. Check these before sharing.</p>

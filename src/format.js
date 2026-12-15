@@ -8,7 +8,7 @@ export function clean(value) {
 
 export const labels = {
   major: 'Major change', script: 'New install script', source: 'Source changed',
-  downgrade: 'Downgrade',
+  downgrade: 'Downgrade', alias: 'Alias target changed',
 };
 export const fieldLabels = {
   direct: 'Direct dependency status', dev: 'Dev-only status', path: 'Install path',
@@ -25,6 +25,18 @@ export function deltaLabel(delta) {
   return level + ' ' + delta.direction;
 }
 
+export function remainingLabel({ count }) {
+  if (!count) return 'No copies remain';
+  return count === 1 ? '1 copy remains' : `${count} copies remain`;
+}
+
+export function remainingVersions({ versions, versionCount, unknown }) {
+  const pieces = versions.map(clean);
+  if (versionCount > versions.length) pieces.push(`+${versionCount - versions.length} more versions`);
+  if (unknown) pieces.push(`${unknown} with unknown version`);
+  return pieces.join(', ');
+}
+
 export function notes(change) {
   const result = change.flags.filter(f => !change.delta || !['major', 'downgrade'].includes(f))
     .map(flag => labels[flag]);
@@ -35,7 +47,7 @@ export function notes(change) {
   if (change.fields.includes('optional')) result.push(change.after.optional ? 'Now optional' : 'Optional flag removed');
   if (change.fields.includes('devOptional')) result.push('Development and optional use changed');
   if (change.before?.script && change.after && !change.after.script) result.push('Script removed');
-  if (change.fields.includes('package')) result.push('Alias target changed');
+  if (change.remaining) result.push(remainingLabel(change.remaining));
   return result;
 }
 
@@ -91,6 +103,10 @@ function summary(report) {
   const t = report.totals;
   if (report.mode === 'explore') {
     const count = report.project.count;
+    if (report.why) {
+      const matches = t.direct + t.indirect + t.untraced;
+      return `Matches · ${matches} of ${count} installations · ${t.direct} direct · ${t.indirect} indirect · ${t.untraced} untraced`;
+    }
     return `${count} install${count === 1 ? '' : 's'} · ${t.direct} direct · ${t.indirect} indirect · ${t.untraced} untraced · ${t.scripts} with scripts · ${t.multiple} with multiple versions`;
   }
   return `${t.added} added · ${t.updated} updated · ${t.removed} removed · ${t.moved} moved · ${t.metadata} metadata · ${t.flagged} flagged`;
@@ -106,6 +122,7 @@ function reportRows(report, limit) {
   return report.changes.slice(0, limit).map(c => {
     const item = c.after || c.before;
     const lines = trailsText(item);
+    if (c.remaining?.count) lines.push('Still installed · ' + remainingVersions(c.remaining));
     if (c.fields.includes('parents') || c.fields.includes('direct')) {
       lines.push('Previously requested by ' + parentList(c.before),
         'Now requested by ' + parentList(c.after));
@@ -123,6 +140,7 @@ function moreLines(report, limit) {
 }
 
 function emptyText(report) {
+  if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
   return report.mode === 'explore' ? 'No package installations found.' : 'No dependency changes detected.';
 }
 
@@ -130,6 +148,7 @@ export function text(report, limit = Infinity) {
   const title = report.mode === 'explore' ? clean(report.project.name)
     : `${clean(report.before.name)} → ${clean(report.after.name)}`;
   const lines = ['Locktrail  ' + title, summary(report), ...diagnostics(report)];
+  if (report.why) lines.splice(1, 0, 'Package · ' + clean(report.why));
   const rows = reportRows(report, limit);
   if (!rows.length) lines.push('', emptyText(report));
   for (const row of rows) {
@@ -152,6 +171,7 @@ export function markdown(report, limit = Infinity) {
   const inventory = report.mode === 'explore';
   const title = inventory ? 'package inventory' : 'dependency review';
   const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
+  if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
   if (!rows.length) return [...lines, emptyText(report), ''].join('\n');
   lines.push(`| ${inventory ? 'Scope' : 'Change'} | Package | Version | Route from project | Review |`,

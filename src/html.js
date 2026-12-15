@@ -9,7 +9,7 @@ function read(path) {
 // imports stay on one line and their top-level names must be distinct.
 function bundle() {
   const source = [
-    './graph.js', './version.js', './diff.js', './format.js',
+    './graph.js', './version.js', './query.js', './diff.js', './format.js',
     '../web/view.js', '../web/dom.js', '../web/detail.js', '../web/files.js', '../web/app.js',
   ]
     .map(read)
@@ -19,14 +19,14 @@ function bundle() {
   return `(() => {\n'use strict';\n${source}\n})();`;
 }
 
-export function html(report, { sample = false, alternate = null } = {}) {
+export function html(report, { sample = false, alternate = null, focus = '' } = {}) {
   const script = bundle();
   const assets = {
     STYLE: read('../web/style.css'),
     CODE: script,
     HASH: createHash('sha256').update(script).digest('base64'),
     // Keep untrusted data inert. In particular, no raw "<" can end this tag.
-    DATA: JSON.stringify({ report, sample, alternate }).replace(/</g, '\\u003c'),
+    DATA: JSON.stringify({ report, sample, alternate, focus }).replace(/</g, '\\u003c'),
     VERSION: JSON.parse(read('../package.json')).version,
   };
   return read('../web/template.html').replace(/\{\{(STYLE|CODE|DATA|HASH|VERSION)\}\}/g, (_, key) => assets[key]);

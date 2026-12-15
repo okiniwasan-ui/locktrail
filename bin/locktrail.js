@@ -12,14 +12,16 @@ Usage
   locktrail [--base REF] [package-lock.json]  Compare a Git commit with the working file
   locktrail BEFORE.json AFTER.json            Compare two local files
   locktrail --explore [package-lock.json]     Trace every installed copy in one file
+  locktrail --why NAME [package-lock.json]    Show what brings in NAME or NAME@VERSION
   locktrail --demo                            Use the included example
 
 Options
   -b, --base REF        Base commit or branch (default HEAD)
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
-      --fail-on RULES   Comma-separated: any, added, script, source, major, downgrade
+      --fail-on RULES   Comma-separated rules (any, added, script, source, alias, major, downgrade)
       --explore         Inspect a single file, without Git or change policies
+      --why NAME        Find an exact name or alias. HTML opens the full file filtered.
   -v, --version         Show the installed version
   -h, --help            Show this help
 
@@ -33,6 +35,7 @@ async function run() {
       version: { type: 'boolean', short: 'v' },
       demo: { type: 'boolean' },
       explore: { type: 'boolean' },
+      why: { type: 'string' },
       base: { type: 'string', short: 'b' },
       format: { type: 'string', short: 'f', default: 'text' },
       limit: { type: 'string' },
@@ -42,8 +45,13 @@ async function run() {
   });
   if (values.help) return process.stdout.write(help);
   if (values.version) return console.log(version);
+  if (values.why !== undefined) {
+    values.why = values.why.trim();
+    if (!values.why) throw new Error('--why needs a package name or name@version.');
+    values.explore = true;
+  }
   if (values.explore && (paths.length > 1 || values.base !== undefined || values['fail-on'] !== undefined)) {
-    throw new Error('--explore takes one file or --demo. --base and --fail-on require a comparison.');
+    throw new Error('--explore and --why take one file or --demo. --base and --fail-on require a comparison.');
   }
   if (paths.length > 2 || (paths.length === 2 && values.base !== undefined) ||
       (values.demo && (paths.length || values.base !== undefined))) {
@@ -63,7 +71,9 @@ async function run() {
     : values.explore ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
     : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json');
-  const report = values.explore ? explore(locks.at(-1)) : compare(...locks);
+  const report = values.explore
+    ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
+    : compare(...locks);
   const failed = !values.explore && fails(report, rules);
   let output;
   if (format === 'json') output = JSON.stringify(report, null, 2) + '\n';
@@ -71,6 +81,7 @@ async function run() {
     const { html } = await import('../src/html.js');
     output = html(report, {
       sample: Boolean(values.demo),
+      focus: values.why,
       alternate: values.demo ? (values.explore ? compare(...locks) : explore(locks[1])) : null,
     });
   } else output = (format === 'markdown' ? markdown : text)(report, limit);

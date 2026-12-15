@@ -21,15 +21,18 @@ export function setupPicker(onReady) {
   const picker = $('#picker');
   const files = { old: null, new: null };
   let single;
+  let focus;
   let serial = 0;
 
   function updateSlots() {
     serial++;
+    focus = undefined;
     press($('#one'), single);
     press($('#pair'), !single);
     $('#prompt').textContent = single
-      ? 'Open package-lock.json to see what your project uses and why.'
-      : 'Choose an older and a newer copy of package-lock.json.';
+      ? 'Choose package-lock.json from the folder that contains package.json. Select any package to trace its path.'
+      : 'Choose two copies of package-lock.json from the same project. Put the older one first.';
+    $('#baseline').hidden = single;
     $('#old').parentNode.hidden = $('#swap').hidden = single;
     $('#slots').classList.toggle('single', single);
     $('#new-label').textContent = single ? 'Your lockfile' : 'After';
@@ -45,11 +48,13 @@ export function setupPicker(onReady) {
     $('#run').disabled = !files.new || (!single && !files.old);
   }
 
-  function open(mode, current = null, old = null) {
+  function open(mode, current = null, old = null, initialView) {
     single = mode === 'explore';
     files.old = old;
     files.new = current;
+    $('#baseline').open = false;
     updateSlots();
+    focus = initialView;
     picker.showModal();
   }
 
@@ -115,7 +120,7 @@ export function setupPicker(onReady) {
       ]);
       if (!picker.open || token !== serial) return;
       const report = single ? explore(after) : compare(before, after);
-      onReady(report, files.new);
+      onReady(report, files.new, focus);
       picker.close();
     } catch (error) {
       if (token !== serial) return;
@@ -130,6 +135,8 @@ export function setupExports(current) {
   // Save only the original, unpopulated UI shell. Exports insert the computed
   // report, never File objects, raw lockfiles or the previous user's data.
   const shell = document.documentElement.cloneNode(true);
+  // Relative links between hosted examples would break in a downloaded file.
+  shell.querySelector('#story .other')?.remove();
   const data = shell.querySelector('#seed');
   data.textContent = '';
   const dialog = $('#exports');
@@ -145,6 +152,8 @@ export function setupExports(current) {
       const { visible, report, sample, alternate } = current();
       dialog.close();
       if (action === 'offline') {
+        const story = shell.querySelector('#story');
+        if (story) story.hidden = !sample;
         data.textContent = JSON.stringify({ report, sample, alternate: sample ? alternate : null }).replace(/</g, '\\u003c');
         download('<!doctype html>\n' + shell.outerHTML, 'locktrail-report.html', 'text/html');
         data.textContent = '';

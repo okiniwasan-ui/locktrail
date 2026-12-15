@@ -1,11 +1,11 @@
 import { scopeOf } from '../src/diff.js';
-import { clean, deltaLabel, fieldLabels, labels, parentList, trailsText, versions, versionText } from '../src/format.js';
+import { clean, deltaLabel, fieldLabels, labels, parentList, remainingLabel, remainingVersions, trailsText, versions, versionText } from '../src/format.js';
 import { explainPath } from './view.js';
 import { el, symbol, iconButton, press, copyOrSave } from './dom.js';
 
 const explanations = {
-  script: 'npm records a script that can run during installation. Check what it does before installing.',
-  major: 'The first version number changed. Check the release notes for compatibility changes.',
+  script: 'This package can run code during installation. Check its install script before running npm install.',
+  major: 'The first version number changed. Check the release notes for breaking changes.',
   downgrade: 'The new version is older. Check that this rollback was intentional.',
   source: 'The download location or integrity hash changed without a version change. Check the source.',
 };
@@ -31,9 +31,10 @@ function tier(steps, last) {
   return row;
 }
 
-function diagram(entry) {
+function diagram(entry, past, why) {
   const { trails, omitted } = entry;
   const box = el('div', 'diagram');
+  why.textContent = explainPath(entry, past);
   if (!trails.length) {
     box.append(el('div', 'untraced', omitted ? 'Path exceeds 64 steps.' : 'No recorded path'));
     return box;
@@ -44,7 +45,9 @@ function diagram(entry) {
   const fork = trails.length === 2 && a.length > 1 && a.length === b.length &&
     a.slice(1).every((s, i) => s.path === b[i + 1].path && s.kind === b[i + 1].kind && s.name === b[i + 1].name);
   const drawing = el('div', 'drawing');
-  function draw(steps) {
+  function draw(index) {
+    const steps = trails[index];
+    if (!fork && trails.length > 1) why.textContent = explainPath(entry, past, index);
     drawing.textContent = '';
     steps.forEach((s, i) => {
       drawing.append(tier(fork && !i ? [a[0], b[0]] : [s], i === steps.length - 1));
@@ -58,12 +61,12 @@ function diagram(entry) {
       const label = steps.length === 1 ? 'Direct' : 'Via ' + clean(steps[0].name);
       choose.append(new Option(`${i + 1}. ${label}`, String(i)));
     });
-    choose.onchange = () => draw(trails[Number(choose.value)]);
+    choose.onchange = () => draw(Number(choose.value));
     box.append(choose);
   }
-  draw(a);
+  draw(0);
   box.append(drawing);
-  if (omitted) box.append(el('small', '', `${omitted} additional path(s) exceed the display limits.`));
+  if (omitted) box.append(el('small', '', `${omitted} more ${omitted === 1 ? 'path exceeds' : 'paths exceed'} the display limits.`));
   return box;
 }
 
@@ -88,7 +91,7 @@ function facts(entry, row) {
 
 function versionsList(related, entry, select) {
   const section = el('details', 'facts');
-  section.append(el('summary', '', `${entry.versionCount} versions in this lockfile`));
+  section.append(el('summary', '', `${entry.copyCount} copies in this lockfile · ${entry.versionCount} known version${entry.versionCount === 1 ? '' : 's'}`));
   for (const row of related) {
     const item = row.after;
     const button = el('button', 'version-link');
@@ -100,7 +103,7 @@ function versionsList(related, entry, select) {
   return section;
 }
 
-export function renderDetail(panel, row, { side, changeSide, move, index, count, close, related, select }) {
+export function renderDetail(panel, row, { side, changeSide, move, index, count, close, related, select, exploreCopies }) {
   panel.textContent = '';
   if (!row) {
     panel.append(el('div', 'empty', 'Package details will appear here when a row is available.'));
@@ -130,12 +133,37 @@ export function renderDetail(panel, row, { side, changeSide, move, index, count,
   if (entry.dev) meta.append(el('span', '', 'Dev only'));
   if (entry.devOptional) meta.append(el('span', '', 'Dev and optional'));
   else if (entry.optional) meta.append(el('span', '', 'Optional'));
-  if (row.delta) meta.append(el('span', '', deltaLabel(row.delta)));
+  if (row.delta && !row.flags.includes('major') && !row.flags.includes('downgrade')) {
+    meta.append(el('span', '', deltaLabel(row.delta)));
+  }
   panel.append(meta);
   for (const flag of row.flags) {
     if (flag === 'major' && row.flags.includes('downgrade')) continue;
-    const label = flag === 'downgrade' && row.flags.includes('major') ? 'Major downgrade' : labels[flag];
-    panel.append(reviewNote(label, explanations[flag]));
+    const label = ['major', 'downgrade'].includes(flag) && row.delta ? deltaLabel(row.delta) : labels[flag];
+    const message = flag === 'alias'
+      ? `${row.name} now points to ${row.after.package} instead of ${row.before.package}. Check that you expected a different package.`
+      : explanations[flag];
+    panel.append(reviewNote(label, message));
+  }
+  const remaining = row.remaining;
+  if (remaining || (!inventory && row.after?.copyCount > 1)) {
+    const summary = el('div', 'copies');
+    if (remaining) {
+      summary.append(el('strong', '', remainingLabel(remaining) + ' in the new lockfile'));
+      summary.append(el('p', '', remaining.count
+        ? `${entry.package} · ${remainingVersions(remaining)}`
+        : `This was the last recorded installation of ${entry.package}.`));
+    } else {
+      summary.append(el('strong', '', `${row.after.copyCount} copies of ${row.after.package} in the new lockfile`));
+    }
+    if (exploreCopies && (remaining?.count || row.after)) {
+      const label = remaining?.count === 1 ? 'Trace remaining copy' : 'Explore all copies';
+      const button = el('button', '', label);
+      button.append(symbol('arrow'));
+      button.onclick = () => exploreCopies((row.after || row.before).package);
+      summary.append(button);
+    }
+    panel.append(summary);
   }
   if (inventory && entry.script) panel.append(reviewNote('Install script', explanations.script));
   if (row.fields.includes('parents') || row.fields.includes('direct')) {
@@ -155,7 +183,7 @@ export function renderDetail(panel, row, { side, changeSide, move, index, count,
     }
     panel.append(tabs);
   }
-  if (inventory && entry.versionCount > 1) panel.append(versionsList(related, entry, select));
+  if (inventory && related.length > 1) panel.append(versionsList(related, entry, select));
   const header = el('div', 'diagram-title');
   const n = entry.trails.length + entry.omitted;
   header.append(el('h3', '', side === 'before' ? 'Why was it installed?' : 'Why is it installed?'));
@@ -165,5 +193,7 @@ export function renderDetail(panel, row, { side, changeSide, move, index, count,
     copy.append(el('span', '', n === 1 ? 'Copy path' : 'Copy paths'));
     header.append(copy);
   }
-  panel.append(header, el('p', 'why', explainPath(entry, side === 'before')), diagram(entry), facts(entry, row));
+  const why = el('p', 'why');
+  why.setAttribute('aria-live', 'polite');
+  panel.append(header, why, diagram(entry, side === 'before', why), facts(entry, row));
 }

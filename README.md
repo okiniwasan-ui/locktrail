@@ -4,13 +4,13 @@
 
 Locktrail shows **why an npm package is installed** and **what changed in a large lockfile diff**. Open one `package-lock.json` to trace a package back to its parents. Compare two to spot changes such as downgrades or new install scripts. The browser viewer processes files on your device, with no account or installation required.
 
-[Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Give feedback](https://github.com/okiniwasan-ui/locktrail/issues/new?template=viewer-feedback.md) · [Contribute](CONTRIBUTING.md)
+[What’s new in 0.3.0](docs/releases/0.3.0.md) · [Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Give feedback](https://github.com/okiniwasan-ui/locktrail/issues/new?template=viewer-feedback.md) · [Contribute](CONTRIBUTING.md)
 
 ## What changed in a Zod update?
 
 A [Dependabot PR](https://github.com/vaibhavarora14/sharedmoney-app/pull/455) proposed bumping Zod from 3.25.76 to 4.6.7. The top-level copy was already at 4.6.7. Expo went from 57 to 58, and its CLI dropped a nested copy of Zod.
 
-In the [interactive example](https://locktrail.dexa-8215.chatgpt.site/expo), select the removed `zod` row to trace its old path. Then select **Explore** to see the copy that stayed. The demo includes only the relevant paths from that PR.
+In the [interactive example](https://locktrail.dexa-8215.chatgpt.site/expo), select the removed `zod` row to trace its old path. Choose **Trace remaining copy** to see how the web workspace still uses 4.6.7 through `eslint-plugin-react-hooks`. The demo includes only the relevant paths from that PR.
 
 ## Why is this package here?
 
@@ -22,19 +22,30 @@ Both updates depend on `image-core`. Reverting either one alone would still leav
 
 ## Review in a browser
 
-Download [locktrail.html](https://github.com/okiniwasan-ui/locktrail/raw/refs/heads/main/locktrail.html) and open it in a current browser. The demo works offline. Select **Flagged** and choose `test-pilot` to see a downgrade. Then switch to **Explore → Multi-version** to see why the demo project has two versions of `color-math`.
+Download [locktrail.html](https://github.com/okiniwasan-ui/locktrail/raw/refs/heads/main/locktrail.html) and open it in a current browser. The demo works offline. Select **Find a downgrade** to check the `test-pilot` rollback. Choose **Trace two versions** to see both copies of `color-math` and the different paths that brought them in.
 
-To review your own project, find `package-lock.json` beside `package.json`. Choose **Open files** or drop files onto the page.
+To review your own project, find `package-lock.json` beside `package.json`. Choose **Open files** or drop files onto the page. One file opens the explorer. Two open a comparison.
+
+For uncommitted changes, save the last committed lockfile from the repository root. Use a new filename so you don’t overwrite an existing file.
+
+```sh
+git show HEAD:package-lock.json > before.json
+```
+
+Choose `before.json` under **Before** and your working `package-lock.json` under **After**. If the update is already committed, use `HEAD^` in place of `HEAD` to read the previous revision.
 
 | What you want to know | Where to look |
 | --- | --- |
 | Why is a package here? | **Explore one file** and select a package. The diagram starts with a direct dependency or workspace. |
 | Do we use more than one version? | **Multi-version** shows all installations of packages with at least two distinct known versions. Expand the version list to jump between copies. |
 | What did this update change? | **Compare two files** with the older file under **Before**. Use the swap button to reverse them. |
+| Is a removed package really gone? | Open its row to check how many copies remain in the newer lockfile. **Filters → Review → Removed but still installed** shows only partial removals. |
 | Did the package stay at the same version but change who uses it? | Under **Filters**, set **Review** to **Changed usage**. Check the before and after requesters. |
-| What should I double-check? | **Flagged** shows major changes, downgrades, new install scripts and same-version source changes. |
+| What should I double-check? | **Flagged** shows major changes, downgrades, new install scripts, changed alias targets and same-version source changes. |
 
-Press `/` to search for a package, version, installation path or ancestor. Use the arrow keys in the list and select a row to inspect its paths. When comparing local files, **Explore** opens the newer file and **Compare** returns to the comparison.
+Press `/` to search by package, version, installation path or ancestor. Exact package names appear first. Use **Exact name** to exclude path matches, or **Actual package** to find the underlying package across aliases. Type `@folio/export@3.4.1` to open the old version in the sample. The arrow keys move through the list.
+
+When comparing local files, **Explore** opens the newer file. **Compare** returns to your selection, search and filters. A saved standalone comparison contains only the changes. Open the newer lockfile to explore its complete inventory.
 
 **Export** copies or saves Markdown for all filtered results across pages. Interactive HTML and JSON include the full report. If clipboard access is unavailable, Locktrail offers the data as a file instead. All processing stays on your device. Reports include package names, paths and versions. Check them before sharing details of a private project. Raw `resolved` and `integrity` values are excluded.
 
@@ -48,6 +59,7 @@ You need Node.js 20 or newer. Git is only needed for Git comparisons and cloning
 git clone https://github.com/okiniwasan-ui/locktrail.git
 cd locktrail
 node bin/locktrail.js --demo
+node bin/locktrail.js --demo --why color-math@1.8.0
 node bin/locktrail.js --explore examples/after.json
 node bin/locktrail.js examples/before.json examples/after.json -f html > review.html
 ```
@@ -57,6 +69,10 @@ For a global `locktrail` command, run `npm link` from this checkout. Then switch
 ```sh
 # Explore the current package-lock.json without Git
 locktrail --explore
+
+# Trace all installed copies of zod, then one specific version
+locktrail --why zod
+locktrail --why zod@4.6.7
 
 # Compare the working package-lock.json with the last commit
 locktrail
@@ -74,13 +90,14 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | Option | Behavior |
 | --- | --- |
 | `--explore [FILE]` | List installed packages and paths in a single file. Defaults to `package-lock.json`. Works with `--demo`. |
+| `--why NAME [FILE]` | Trace an exact package name or alias, optionally with `@version`. Defaults to `package-lock.json`. HTML opens the full inventory with the search applied. |
 | `-b, --base REF` | Use a locally available Git commit or branch. Default is `HEAD`. |
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
 | `--limit N` | Limit text or Markdown rows. Totals and policies consider every change. |
 | `--fail-on RULES` | Return exit code 1 if any comma-separated rule matches. No rules by default. |
 | `--demo` | Review the included example without a Git checkout. |
 
-The exit code is **0** for success, **1** for a matching policy or **2** for an input or usage error. A policy match still produces the report. The `--base` and `--fail-on` options only apply to comparisons.
+The exit code is **0** for success, **1** for a matching policy or **2** for an input or usage error. A search without matches returns 0 and an empty result. A policy match still produces the report. The `--base` and `--fail-on` options only apply to comparisons.
 
 ### Rules
 
@@ -88,6 +105,7 @@ The exit code is **0** for success, **1** for a matching policy or **2** for an 
 | --- | --- |
 | `script` | An added package has `hasInstallScript: true`, or an existing installation gained that flag. |
 | `source` | The same package at the same version changed its `resolved` or `integrity` field, including an added or missing field. |
+| `alias` | The same installation now points at a different package, even if the version number stayed the same. |
 | `major` | The major version of the same package changed in either direction. |
 | `downgrade` | The same package moved to a lower version, including a switch from a stable release to a prerelease of that version. |
 | `added` | A new installation was added after matching moves. |
@@ -133,8 +151,8 @@ The action uses Bash, Git and Node.js from the runner. Outside a pull request, s
 ## How it works
 
 - Locktrail reads the `packages` map of [npm lockfiles](https://docs.npmjs.com/cli/configuring-npm/package-lock-json/) v2 and v3, including the root entry. The CLI and viewer accept files up to 32 MiB each.
-- It resolves declared dependency names from each package folder up through ancestor `node_modules` directories. Local links point to their real folder inside the lockfile. Root and workspace development dependencies, optional dependencies and installed peers participate.
-- It compares installed locations, so two nested copies can have separate changes. Unmatched copies with the same install name, target and version are paired as a move only if the match is unique on both sides.
+- It resolves declared dependency names from each package folder up through ancestor `node_modules` directories. Local links point to their real folder inside the lockfile. Root and workspace development dependencies, optional dependencies and installed peers participate. Installed packages look for peer providers beside themselves or higher in the tree.
+- It compares installed locations, so two nested copies can have separate changes. Unmatched copies with the same install name, target and known version are paired as a move only if the match is unique on both sides.
 - For each reported installation, a reverse breadth-first search returns one shortest route per direct dependency or workspace. Text and Markdown show the current routes for added and updated packages and the previous routes for removals. HTML and JSON include both sides when available.
 - Each side shows up to 12 routes of up to 64 steps, with omissions counted. Changes in immediate requesters are checked across all edges, including ones beyond those limits.
 - Direct installations appear in the root project's declarations. Indirect installations have a path from a direct dependency or workspace. **Untraced** means neither was found. Missing runtime and development requests produce warnings. Missing optional and peer requests are skipped.
@@ -150,7 +168,7 @@ Locktrail compares versions, alias targets, install paths, install-hook flags, d
 ```js
 import { compare, explore, fails, markdown } from './src/index.js';
 
-const inventory = explore(afterObject);
+const inventory = explore(afterObject, { why: 'zod' });
 console.log(inventory.totals);
 const report = compare(beforeObject, afterObject);
 console.log(markdown(report, 25));
@@ -158,6 +176,8 @@ if (fails(report, ['script', 'source'])) process.exitCode = 1;
 ```
 
 Both JSON formats include `schemaVersion`, `mode` and `totals`. A [comparison](test/precision.test.js) adds `before`, `after` and `changes`. An [inventory](test/explorer.test.js) adds `project` and `packages`. The `multiple` count measures installations, so one package installed at two different versions contributes two.
+
+Each installation has a `copyCount` across all versions of the underlying package. For removed rows, `remaining` includes the total copy count, distinct version count, up to four version strings and the number with unknown versions. The display limit keeps repeated summaries small. With `--why`, `packages` and `totals` cover matching copies, while `project.count` and diagnostics cover the whole file. Name matching ignores case and version matching is literal.
 
 ## Development
 

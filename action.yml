@@ -13,7 +13,7 @@ inputs:
     required: false
     default: package-lock.json
   fail-on:
-    description: Optional comma-separated policies (any, added, major, script, source, downgrade)
+    description: Optional comma-separated policies (any, added, major, script, source, alias, downgrade)
     required: false
     default: ''
   limit:

@@ -35,23 +35,15 @@ function expoExample(after) {
 const css = `
 .site-link { color: #e5f7e7; font-size: 14px; padding: 8px; text-decoration: none; }
 .site-link:hover { text-decoration: underline; }
-.story { background: #e9f4e7; border-bottom: 1px solid #d5e5d1; }
-.story .wrap { display: flex; align-items: center; justify-content: space-between; padding-block: 13px; }
-.story p { font-size: 14px; color: #294835; }
-.story a, .footlinks a { color: #19633e; font-weight: 600; text-underline-offset: 3px; }
-.story .other { flex-shrink: 0; margin-left: 20px; font-size: 14px; }
+.footlinks a { color: #19633e; font-weight: 600; text-underline-offset: 3px; }
 .footlinks a + a { margin-left: 16px; }
-body:has(#sample[hidden]) .story { display: none; }
-@media (max-width: 900px) {
-  .bar .site-link { display: none; }
-  .story .wrap { display: block; padding-block: 10px; }
-  .story .other { margin: 5px 0 0; display: inline-block; font-size: 13px; }
-  .story p { font-size: 13px; }
-}`;
+@media (max-width: 900px) { .bar .site-link { display: none; } }`;
 
-function save(file, [before, after], title, description, story, link) {
+function save(file, [before, after], title, description, story) {
   const content = html(compare(before, after), { sample: true, alternate: explore(after) });
   const page = content
+    .replace(/<aside id="story"[\s\S]*?<\/aside>/, original => story || original)
+    .replace('<!-- Hosted example link -->', '<a class="other" href="./expo.html">Expo example →</a>')
     .replace(/<title>.*?<\/title>/, `<title>${title}</title>
 <meta name="description" content="${description}">
 <meta property="og:title" content="${title}">
@@ -59,19 +51,23 @@ function save(file, [before, after], title, description, story, link) {
 <meta name="referrer" content="no-referrer">`)
     .replace('</style>', css + '</style>')
     .replace('<button id="help"', `<a class="site-link" href="${repo}" target="_blank" rel="noopener">GitHub ↗</a><button id="help"`)
-    .replace('</header>', `</header>
-<aside class="story"><div class="wrap"><p>${story}</p>${link}</div></aside>`)
     .replace('<footer>', `<footer><span class="footlinks"><a href="${repo}" target="_blank" rel="noopener">GitHub ↗</a>
 <a href="${repo}/issues/new" target="_blank" rel="noopener">Give feedback</a></span>`);
   writeFileSync(join(out, file), page);
 }
 
 save('index.html', demo(), 'Locktrail · Compare and explore npm lockfiles',
-  'Find out why an npm package is installed. Trace dependency paths and review changes in package-lock.json locally in your browser.',
-  '<b>Why is this package installed?</b> Select a sample row or open your own npm lockfiles. Files stay in your browser.',
-  '<a class="other" href="./expo.html">Try the Expo example →</a>');
+  'Trace npm packages back to the dependencies that need them. Review changes in package-lock.json locally in your browser.');
 
-save('expo.html', [expoExample(false), expoExample(true)], 'Locktrail · What changed in a Zod update?',
-  'Explore an abbreviated example of an Expo upgrade that removed a nested copy of Zod.',
-  `<b>A Zod update?</b> Expo moved from 57 to 58. Select the removed Zod copy, then Explore to find the one that stayed. <a href="${source}" target="_blank" rel="noopener">Adapted from PR #455</a> · Selected paths only.`,
-  '<a class="other" href="./">Back to main demo →</a>');
+save('expo.html', [expoExample(false), expoExample(true)], 'Locktrail · Did the Expo upgrade remove Zod?',
+  'Trace the Zod copy removed by an Expo upgrade and find the one that stayed.',
+  `<aside id="story" hidden data-start="zod" aria-label="Expo example">
+    <div class="wrap">
+      <p><b>Did Expo 58 remove Zod?</b> Follow the removed copy, then trace the one that stayed.
+        <a href="${source}" target="_blank" rel="noopener">PR #455</a> · Selected paths only.</p>
+      <div class="examples">
+        <button data-mode="compare" data-query="zod">Show removed copy</button>
+        <a class="other" href="./">Main demo →</a>
+      </div>
+    </div>
+  </aside>`);

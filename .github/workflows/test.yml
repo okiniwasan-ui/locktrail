@@ -28,3 +28,29 @@ jobs:
       - run: git diff --exit-code -- locktrail.html
       - name: Try the CLI
         run: node bin/locktrail.js --demo --format markdown >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Publish Locktrail v0.3.0
+    needs: test
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'okiniwasan-ui/locktrail' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.head_commit.message == 'Release Locktrail v0.3.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Publish the tested offline viewer and release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          jq -e '.version == "0.3.0"' package.json >/dev/null
+          gh release create v0.3.0 locktrail.html \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Locktrail v0.3.0 · Trace remaining copies" \
+            --notes-file docs/releases/0.3.0.md

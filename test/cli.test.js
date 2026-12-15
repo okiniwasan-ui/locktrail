@@ -157,3 +157,45 @@ test('offline HTML contains a parseable viewer, a valid script hash and inert re
   assert.ok(page.includes(`script-src 'sha256-${hash}'`));
   assert.doesNotMatch(page, /<script src=|<link rel=|fetch\(/);
 });
+
+test('--why works in a directory without Git, reports no matches clearly and rejects policies', t => {
+  const dir = temp(t);
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  const args = ['--why', 'color-math@1.8.0'];
+  const result = invoke([...args, '-f', 'json'], dir);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.why, args[1]);
+  assert.deepEqual(report.packages.map(p => p.path), ['node_modules/test-pilot/node_modules/color-math']);
+  assert.equal(report.totals.dev, 1);
+  const missing = invoke(['--why', 'missing'], dir);
+  assert.equal(missing.status, 0);
+  assert.match(missing.stdout, /No installation matches/);
+  assert.match(missing.stdout, /0 of 11/);
+  for (const invalid of [['--why', ' '], [...args, '--fail-on', 'any'], [...args, 'a', 'b']]) {
+    assert.equal(invoke(invalid, dir).status, 2);
+  }
+});
+
+test('--why HTML opens a reversible exact search and keeps the full inventory', () => {
+  const result = invoke(['--demo', '--why', '@folio/export@4.0.0', '-f', 'html']);
+  assert.equal(result.status, 0, result.stderr);
+  const seed = JSON.parse(result.stdout.match(/type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(seed.focus, '@folio/export@4.0.0');
+  assert.equal(seed.report.packages.length, 11);
+  assert.equal(seed.report.mode, 'explore');
+  assert.equal(seed.alternate.mode, 'compare');
+});
+
+test('--fail-on alias can gate a retargeted package', t => {
+  const dir = temp(t);
+  for (const name of ['old', 'new']) {
+    const lock = { lockfileVersion: 2, packages: {
+      '': {}, 'node_modules/example': { name, version: '1.2.3' },
+    } };
+    writeFileSync(join(dir, name), JSON.stringify(lock));
+  }
+  const result = invoke(['old', 'new', '--fail-on', 'alias'], dir);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /Alias target changed/);
+});

@@ -1,4 +1,5 @@
 import { clean, diagnostics, notes, versions, versionText } from '../src/format.js';
+import { packageQuery } from '../src/query.js';
 import { categories, filterRows, initialSide, rowsFor, statusLabel } from './view.js';
 import { $, el, press, symbol } from './dom.js';
 import { setupPicker, setupExports } from './files.js';
@@ -21,11 +22,22 @@ let category;
 let selected;
 let side;
 let page;
+let views = new WeakMap();
+
+function rememberView() {
+  views.set(report, {
+    query: $('#query').value, match: $('#match').value, group: category, side,
+    path: (selected?.after || selected?.before)?.path, expanded: !$('#options').hidden,
+    scroll: $('#list').scrollTop,
+    ...Object.fromEntries(options.map(key => [key, $('#' + key).value])),
+  });
+}
 
 setupExports(() => ({ visible: filtered, report, sample: original && seed.sample, alternate }));
-const openPicker = setupPicker((next, file) => {
+const openPicker = setupPicker((next, file, focus) => {
   const previous = currentFile === file && report.mode !== next.mode ? report : null;
-  reset(next, false, file, previous);
+  if (previous) rememberView();
+  reset(next, false, file, previous, focus);
 });
 
 function describeProject() {
@@ -84,14 +96,19 @@ function showFilters(show) {
   $('#options').hidden = !show;
 }
 
-function clearFilters() {
-  category = 'all';
-  $('#query').value = '';
-  for (const key of options) $('#' + key).value = '';
-  filter();
+function applyView(state = {}) {
+  category = state.group || 'all';
+  $('#query').value = state.query || '';
+  $('#match').value = state.match || '';
+  for (const key of options) $('#' + key).value = state[key] || '';
+  filter(state);
 }
 
-function reset(next, isOriginal, file = null, other = null) {
+function clearFilters() {
+  applyView();
+}
+
+function reset(next, isOriginal, file = null, other = null, focus) {
   report = next;
   alternate = other;
   currentFile = file;
@@ -101,6 +118,7 @@ function reset(next, isOriginal, file = null, other = null) {
   selected = null;
   $('#title').textContent = inventory ? 'Package explorer' : 'Dependency changes';
   $('#sample').hidden = !original || !seed.sample;
+  if ($('#story')) $('#story').hidden = $('#sample').hidden;
   $('#restore').hidden = original;
   $('#restore').textContent = seed.sample ? 'Back to demo' : 'Reset report';
   $('#last-col').textContent = inventory ? 'Type' : 'Change';
@@ -111,13 +129,22 @@ function reset(next, isOriginal, file = null, other = null) {
   press($('#compare'), !inventory);
   describeProject();
   groupButtons();
-  showFilters(false);
-  clearFilters();
+  const state = focus || views.get(next) || {};
+  if (!state.path && original && !inventory && $('#story')?.dataset.start) {
+    selected = rows.find(row => row.name === $('#story').dataset.start);
+  }
+  showFilters(Boolean(state.expanded));
+  applyView(state);
+  if (focus?.trace && mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
 }
 
-function filter() {
+function filter(state = {}) {
   const query = $('#query').value.trim();
-  const settings = { query, group: category };
+  const versioned = packageQuery(query).version !== undefined;
+  if (!query) $('#match').value = '';
+  $('#match').hidden = !query || versioned;
+  const match = $('#match').value;
+  const settings = { query, group: category, match };
   const active = [];
   for (const key of options) {
     const select = $('#' + key);
@@ -129,11 +156,15 @@ function filter() {
   $('#active').hidden = !active.length && !query && category === 'all';
   if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
   filtered = filterRows(rows, settings);
+  if (versioned) active.unshift('Exact version');
   $('#conditions').textContent = [`${filtered.length} of ${rows.length}`, ...active].join(' · ');
-  page = 0;
-  if (!filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
-  side = selected ? initialSide(selected, query) : 'after';
+  const restored = state.path && filtered.find(row => (row.after || row.before).path === state.path);
+  if (restored) selected = restored;
+  else if (query || !filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
+  page = restored ? Math.floor(filtered.indexOf(restored) / pageSize) : 0;
+  side = restored && restored[state.side] ? state.side : selected ? initialSide(selected, query, match) : 'after';
   listRows();
+  if (restored) $('#list').scrollTop = state.scroll;
   details();
 }
 
@@ -141,13 +172,19 @@ function emptyState() {
   const box = el('div', 'empty');
   const hasFilters = rows.length > 0;
   const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
-  const hint = hasFilters ? 'Try another name or clear the current filters.'
+  const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'
+      : 'Compare only shows changes. Look in Explore for unchanged packages.')
     : inventory ? 'This file contains no installed packages to show.'
     : 'The installed packages match on all fields Locktrail checks.';
   box.append(symbol(hasFilters ? 'search' : 'layers'), el('h3', '', title), el('p', '', hint));
   const action = el('button', '', hasFilters ? 'Clear filters' : 'Open files');
   action.onclick = () => hasFilters ? clearFilters() : openPicker(report.mode);
   box.append(action);
+  if (!inventory && (alternate || currentFile)) {
+    const explore = el('button', 'link', 'Search the new lockfile');
+    explore.onclick = () => switchMode('explore', { query: $('#query').value, match: $('#match').value });
+    box.append(explore);
+  }
   return box;
 }
 
@@ -168,6 +205,7 @@ function rowElement(row, index) {
     pkg.append(flag);
   }
   const descriptor = [];
+  if (row.remaining?.count) descriptor.push('Still installed');
   if (item.dev) descriptor.push('Dev only');
   if (item.devOptional) descriptor.push('Dev and optional');
   else if (item.optional) descriptor.push('Optional');
@@ -215,10 +253,14 @@ function listRows() {
 
 function details() {
   const index = filtered.indexOf(selected);
-  const related = inventory && selected?.after.versionCount > 1
+  const related = inventory && selected?.after.copyCount > 1
     ? rows.filter(r => r.after.package === selected.after.package) : [];
   renderDetail(panel, selected, {
     side, index, count: filtered.length, related,
+    exploreCopies: (alternate || currentFile) ? name => {
+      if (sheet.open) sheet.close();
+      switchMode('explore', { query: name, match: 'target', trace: true });
+    } : null,
     changeSide(value) {
       side = value;
       details();
@@ -236,7 +278,7 @@ function details() {
 function selectRow(row, source, step = 0) {
   if (!row) return;
   selected = row;
-  side = initialSide(row, $('#query').value);
+  side = initialSide(row, $('#query').value, $('#match').value);
   const index = filtered.indexOf(row);
   const targetPage = Math.floor(index / pageSize);
   if (targetPage !== page) {
@@ -270,36 +312,57 @@ function selectRow(row, source, step = 0) {
 }
 
 sheet.onclose = () => {
+  // A single surviving copy can immediately reopen the sheet in Explore.
+  if (sheet.open) return;
   $('#dock').append(panel);
   $('#list [aria-pressed="true"]')?.focus({ preventScroll: true });
 };
 function resize() {
   if (!mobile.matches && sheet.open) sheet.close();
-  $('#query').placeholder = mobile.matches ? 'Search packages' : 'Search packages, paths or versions';
+  $('#query').placeholder = mobile.matches ? 'Package or version' : 'Search a package, name@version or path';
   details();
 }
 mobile.addEventListener('change', resize);
 
+function switchMode(mode, focus) {
+  if (mode === report.mode) {
+    if (focus) applyView(focus);
+    return;
+  }
+  if (alternate?.mode === mode) {
+    rememberView();
+    reset(alternate, original, currentFile, report, focus);
+  } else {
+    openPicker(mode, currentFile, null, focus);
+    if (currentFile && mode === 'explore') $('#run').click();
+  }
+}
+
 for (const mode of ['compare', 'explore']) {
-  $('#' + mode).onclick = () => {
-    if (mode === report.mode) return;
-    if (alternate?.mode === mode) {
-      reset(alternate, original, currentFile, report);
-    } else {
-      openPicker(mode, currentFile);
-      if (currentFile && mode === 'explore') $('#run').click();
-    }
+  $('#' + mode).onclick = () => switchMode(mode);
+}
+for (const example of document.querySelectorAll('#story button[data-mode]')) {
+  example.onclick = () => {
+    const { mode, query, reason } = example.dataset;
+    switchMode(mode, { query, reason, match: query ? 'exact' : '' });
+    if (mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
+    else $('#query').focus({ preventScroll: true });
   };
 }
 
 $('#open').onclick = () => openPicker(report.mode);
 $('#help').onclick = () => $('#guide').showModal();
 $('#try').onclick = () => { $('#guide').close(); openPicker(report.mode); };
-$('#restore').onclick = () => reset(seed.report, true, null, seed.alternate);
+function start() {
+  views = new WeakMap();
+  reset(seed.report, true, null, seed.alternate, seed.focus ? { query: seed.focus, match: 'exact' } : undefined);
+}
+$('#restore').onclick = start;
 for (const btn of document.querySelectorAll('button.close')) btn.onclick = () => btn.closest('dialog').close();
-$('#query').oninput = filter;
+$('#query').oninput = () => filter();
+$('#match').onchange = () => filter();
 $('#filters').onclick = () => showFilters($('#options').hidden);
-for (const key of options) $('#' + key).onchange = filter;
+for (const key of options) $('#' + key).onchange = () => filter();
 $('#clear').onclick = () => { clearFilters(); $('#query').focus(); };
 $('#prev').onclick = () => selectRow(filtered[(page - 1) * pageSize], 'page');
 $('#next').onclick = () => selectRow(filtered[(page + 1) * pageSize], 'page');
@@ -325,5 +388,5 @@ document.addEventListener('keydown', event => {
     selectRow(filtered[Number(row.dataset.index) + (event.key === 'ArrowDown' ? 1 : -1)], 'keyboard');
   }
 });
-reset(seed.report, true, null, seed.alternate);
+start();
 resize();

@@ -131,7 +131,11 @@ export function graph(lock) {
   const unresolved = [];
   function connect(parent, info) {
     for (const [name, kind] of declarations(info, !parent || parent.workspace)) {
-      const child = lookup(nodes, parent?.path || '', name);
+      // An installed package's peer is supplied beside it or above it.
+      // A private dependency inside that package cannot provide its peer.
+      const from = parent?.path || '';
+      const peer = kind === 'peer' && parent && !parent.local;
+      const child = lookup(nodes, peer ? from.slice(0, Math.max(0, from.lastIndexOf('/node_modules/'))) : from, name);
       if (!child) {
         if (kind === 'runtime' || kind === 'dev') {
           unresolved.push({ parent: parent?.path || '', name, kind });
@@ -150,18 +154,24 @@ export function graph(lock) {
   connect(null, root);
   for (const node of new Set(nodes.values())) connect(node, node.info);
 
-  const versions = new Map();
+  // Index actual package names once, including npm aliases and nested copies.
+  const copies = new Map();
   for (const node of installed.values()) {
     const key = node.info.name || node.name;
-    if (!versions.has(key)) versions.set(key, new Set());
-    if (node.info.version) versions.get(key).add(node.info.version);
+    if (!copies.has(key)) copies.set(key, { count: 0, versions: new Set(), unknown: 0 });
+    const group = copies.get(key);
+    group.count++;
+    if (node.info.version) group.versions.add(node.info.version);
+    else group.unknown++;
   }
   for (const node of installed.values()) {
-    node.versionCount = versions.get(node.info.name || node.name).size;
+    const group = copies.get(node.info.name || node.name);
+    node.versionCount = group.versions.size;
+    node.copyCount = group.count;
   }
   const name = root.name || (typeof lock.name === 'string' && lock.name) || 'project';
   const version = root.version || (typeof lock.version === 'string' && lock.version) || null;
-  return { installed, project: { name, version, count: installed.size, unresolved } };
+  return { installed, copies, project: { name, version, count: installed.size, unresolved } };
 }
 
 // Compare the immediate edges independently of the 12 displayed trails.

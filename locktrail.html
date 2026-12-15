@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YlS9pgM1jlor/uhUjaknaX2RgY4y8N4c9agCIa43VXw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FtRIGxdvVLNpSsX8Fm0sCpqfn0gZ09LChu4jLsggZ1U='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locktrail · npm dependency review</title>
 <style>:root {
   --bg: #f5f7f5; --ink: #14261f; --muted: #5a6d63; --line: #dce4de;
   --accent: #c0f581; --green: #19633e; --gold: #915006;
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font: 15px/1.45 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
   color: var(--ink); background: var(--bg); color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -46,7 +46,19 @@ nav button:hover, #help:hover { background: #ffffff0e; color: white; }
 .primary { background: var(--accent); color: var(--ink); border-color: transparent; font-weight: 650; }
 .primary:hover { background: #d2fca0; border-color: transparent; }
 #restore, .link { color: var(--green); }
-.heading { justify-content: space-between; margin: 29px 0 21px; }
+#story { background: #eaf4e6; color: #2b503a; border-bottom: 1px solid #d2e2cf; font-size: 14px; }
+#story .wrap, .examples { display: flex; align-items: center; gap: 9px; }
+#story .wrap { justify-content: space-between; padding-block: 12px; gap: 18px; }
+#story a { color: var(--green); font-weight: 600; text-underline-offset: 3px; }
+#story .other { margin-left: 7px; }
+.examples { flex: none; }
+.examples button, .copies button {
+  border-color: #bfd8c0; border-radius: 7px; color: var(--green); min-height: 33px;
+  font-size: 13px; gap: 6px; padding: 6px 10px; background: #ffffffb8;
+}
+.examples button:hover, .copies button:hover { background: white; border-color: #428358; }
+.examples .icon, .copies .icon { width: 15px; height: 15px; }
+.heading { justify-content: space-between; margin: 25px 0 20px; }
 .intro { min-width: 0; }
 .heading .actions { flex: none; margin-left: 14px; }
 h1 { font-size: clamp(28px, 2.65vw, 35px); line-height: 1.2; letter-spacing: -1.2px; }
@@ -91,7 +103,9 @@ kbd { font: 12px/1 var(--mono); border: 1px solid var(--line); padding: 4px 6px;
 #options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 19px 16px; }
 #options label { font-weight: 600; color: var(--muted); font-size: 12px; }
 #options select { width: 100%; margin-top: 4px; color: var(--ink); font-size: 13px; font-weight: 400; padding: 8px; }
-#active { padding: 0 19px 11px; font-size: 13px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+#active { padding: 0 19px 11px; font-size: 13px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; }
+#conditions { flex: 1; min-width: 65px; }
+#match { font-size: 13px; padding: 4px 6px; min-height: 32px; color: var(--green); border-color: #bdd5c6; }
 .link { flex: none; font-size: 13px; padding: 4px 7px; min-height: 28px; }
 .columns, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 110px; align-items: center; column-gap: 10px; padding: 0 21px; }
 .columns { background: #f7f9f7; text-transform: uppercase; font-size: 11px; font-weight: 650; letter-spacing: 1.1px; color: var(--muted); border: solid var(--line); border-width: 1px 0; height: 36px; }
@@ -105,8 +119,8 @@ kbd { font: 12px/1 var(--mono); border: 1px solid var(--line); padding: 4px 6px;
 .row[aria-pressed=true] { background: #eff9ea; box-shadow: inset 4px 0 0 #418047; }
 .pkg { min-width: 0; display: flex; align-items: center; }
 .pkg strong, .name small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.pkg strong { font-size: 14.5px; font-weight: 620; }
-.name small { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.pkg strong { font-size: 15px; font-weight: 620; }
+.name small { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .versions { font: 13px/1.45 var(--mono); color: #405348; overflow-wrap: anywhere; }
 .flag { color: #ae6a0b; display: flex; align-items: center; margin-left: 7px; }
 .flag .icon { width: 14px; height: 14px; fill: currentColor; stroke-width: 1.6; }
@@ -141,6 +155,10 @@ h3 { font-size: 15px; font-weight: 650; }
 .why { font-size: 14px; color: #46594d; margin-bottom: 13px; overflow-wrap: anywhere; }
 .usage-change { margin-top: 12px; font-size: 13px; padding: 10px 12px; background: #f4f6f5; border-radius: 9px; }
 .usage-change p { font-size: 13px; margin-top: 5px; overflow-wrap: anywhere; max-height: 90px; overflow: auto; }
+.copies { padding: 12px 14px; margin-top: 14px; color: #204d37; font-size: 14px; background: #eff8ee; border: 1px solid #cce3cd; border-radius: 9px; overflow-wrap: anywhere; }
+.copies p { margin-top: 4px; font-size: 14px; }
+.copies button { display: flex; margin-top: 9px; }
+.note p { font-size: 14px; }
 .diagram small { font-size: 12px; color: var(--muted); }
 .drawing { overflow-y: auto; max-height: 425px; }
 .diagram { text-align: center; border: 1px solid var(--line); background: radial-gradient(#dce5dd 1px, transparent 1px) center / 14px 14px #f7f9f6; border-radius: 10px; padding: 18px 12px; }
@@ -187,6 +205,11 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
 #error { color: #942920; }
 #error:empty { display: none; }
 #run, #try { margin-top: 18px; width: 100%; background: var(--ink); color: white; min-height: 44px; }
+#baseline { margin-top: 10px; color: var(--green); font-size: 14px; }
+#baseline summary { font-weight: 600; cursor: pointer; }
+#baseline > code { display: block; color: var(--ink); background: #f1f6f1; margin-top: 8px; padding: 9px 10px; border-radius: 6px; overflow-wrap: anywhere; font-size: 13px; }
+#baseline p { margin-top: 8px; }
+#guide code { font-size: 13px; color: var(--green); }
 #guide h3 { margin-top: 18px; }
 #guide h3 + p { margin-top: 4px; }
 .privacy { font-size: 13px; }
@@ -216,6 +239,8 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   .metric .mark .icon { width: 15px; }
 }
 @media (max-width: 880px) {
+  #story .wrap { flex-direction: column; gap: 8px; align-items: flex-start; }
+  .examples { flex-wrap: wrap; }
   .wrap { width: 92%; }
   .board { display: block; }
   #dock { display: none; }
@@ -253,6 +278,11 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   #sheet .drawing { max-height: 45vh; }
 }
 @media (max-width: 650px) {
+  #story { font-size: 13px; }
+  #story .wrap { padding-block: 10px; }
+  .examples { gap: 6px; }
+  .examples button { padding-inline: 7px; font-size: 12px; min-height: 36px; gap: 4px; }
+  #story .other { margin-left: 0; padding: 4px 2px; }
   .bar { flex-wrap: wrap; padding-top: 10px; }
   .brand { font-size: 22px; }
   .brand svg { width: 31px; height: 31px; margin-right: 7px; }
@@ -266,16 +296,18 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   #restore { padding: 4px 0; min-height: 28px; font-size: 12px; }
   .title { flex-wrap: wrap; }
   h1 { font-size: clamp(21px, 5.75vw, 28px); line-height: 1.3; letter-spacing: -.75px; }
-  #sample { margin: 3px 0 0 6px; font-size: 9px; padding: 3px 4px; }
+  #sample { margin: 3px 0 0 6px; font-size: 11px; padding: 3px 4px; }
   .project { margin-top: 6px; font-size: 12px; }
   #installs { display: none; }
-  #groups { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 3px; border-radius: 11px; }
-  #groups.extra { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #groups.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #groups, #groups.six { padding: 4px; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 11px; gap: 3px; }
+  #groups:not(.extra) .metric:nth-child(1) { grid-row: span 2; }
+  #groups.extra:not(.six) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #groups.extra:not(.six) .metric.all { grid-column: span 2; }
-  #groups.large .metric strong { font-size: 15px; }
-  .metric { border-radius: 8px; font-size: 11px; line-height: 1.15; padding: 7px 2px; min-height: 56px; }
-  .metric strong { font-size: 18px; }
+  #groups.large .metric strong { font-size: 16px; }
+  .metric { border-radius: 8px; font-size: 12px; line-height: 1.18; padding: 4px 2px; min-height: 49px; }
+  .metric + .metric::before { display: none; }
+  .metric strong { font-size: 18px; margin-bottom: 2px; }
+  .metric.all strong { font-size: 22px; }
   .metric-name { overflow-wrap: anywhere; }
   .tools { padding: 12px 10px; }
   #filters { font-size: 13px; padding: 5px 9px; margin-left: 7px; }
@@ -314,14 +346,25 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   #project { font-size: 11px; }
   .project .icon { width: 14px; margin-right: 4px; }
 }
+@media (max-width: 520px) {
+  .columns { display: none; }
+  #list { border-top: 1px solid var(--line); }
+  .row { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 13px; row-gap: 5px; }
+  .row .name { min-width: 0; }
+  .pkg strong { font-size: 15px; }
+  .name small { font-size: 12px; }
+  .versions { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }
+  .status { grid-column: 2; grid-row: 1; align-self: start; font-size: 12px; }
+  .finder input::placeholder { font-size: 13px; }
+  #active { gap: 6px; }
+  #options select { font-size: 14px; padding: 6px; }
+  #groups.extra:not(.six) .metric { font-size: 11px; }
+}
 @media (max-width: 370px) {
-  #export .icon { display: none; }
+  #export .icon, #filters .icon, .examples .icon { display: none; }
   .actions button { padding: 6px 8px; }
-  #filters .icon { display: none; }
-  .metric { font-size: 10px; }
-  .columns, .row { grid-template-columns: minmax(0, 1fr) minmax(0, .86fr) 70px; column-gap: 5px; }
   .status { padding: 4px; }
-  .versions { font-size: 10px; }
+  .finder input::placeholder { font-size: 12px; }
   #sheet .diagram-title button span { display: none; }
 }
 </style>
@@ -363,8 +406,8 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
       </svg>Locktrail
     </div>
     <nav aria-label="Report mode">
-      <button id="compare"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare</button>
-      <button id="explore"><svg class="icon" aria-hidden="true"><use href="#route-icon"/></svg>Explore</button>
+      <button id="compare" title="What changed between two lockfiles?"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare</button>
+      <button id="explore" title="Why is a package in this lockfile?"><svg class="icon" aria-hidden="true"><use href="#route-icon"/></svg>Explore</button>
     </nav>
     <div class="actions">
       <button id="help" aria-label="How it works" title="How it works"><svg class="icon" aria-hidden="true"><use href="#help-icon"/></svg><span>How it works</span></button>
@@ -372,6 +415,16 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
     </div>
   </div>
 </header>
+<aside id="story" hidden aria-label="Sample investigations">
+  <div class="wrap">
+    <p><b>Try the sample</b> or open your own npm lockfile. Files stay in your browser.</p>
+    <div class="examples">
+      <button data-mode="compare" data-reason="downgrade"><svg class="icon" aria-hidden="true"><use href="#flag-icon"/></svg>Find a downgrade</button>
+      <button data-mode="explore" data-query="color-math"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg>Trace two versions</button>
+      <!-- Hosted example link -->
+    </div>
+  </div>
+</aside>
 <main class="wrap">
   <div class="heading">
     <div class="intro">
@@ -389,7 +442,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
     <section class="results panel" aria-label="Packages">
       <div class="tools">
         <label class="finder"><svg class="icon" aria-hidden="true"><use href="#search-icon"/></svg>
-          <input type="search" id="query" placeholder="Search packages, paths or versions" aria-label="Search packages, paths or versions" autocomplete="off" spellcheck="false">
+          <input type="search" id="query" placeholder="Search a package, name@version or path" aria-label="Search packages, versions or paths" autocomplete="off" autocapitalize="off" spellcheck="false">
           <kbd>/</kbd>
         </label>
         <button id="filters" aria-expanded="false" aria-controls="options"><svg class="icon" aria-hidden="true"><use href="#filter-icon"/></svg><span>Filters</span></button>
@@ -397,10 +450,17 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
       <div id="options" hidden>
         <label>Dependency<select id="scope"><option value="">All types</option><option value="direct">Direct</option><option value="indirect">Indirect</option><option value="untraced">Untraced</option></select></label>
         <label>Usage<select id="usage"><option value="">All packages</option><option value="runtime">Exclude dev only</option><option value="dev">Dev only</option><option value="optional">Optional</option></select></label>
-        <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="parents">Changed usage</option></select></label>
+        <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="alias">Alias changes</option><option value="parents">Changed usage</option><option value="remaining">Removed but still installed</option></select></label>
         <label>Sort by<select id="sort"><option value="">Review priority</option><option value="name">Package A–Z</option><option value="direct">Direct first</option><option value="routes">Most paths</option></select></label>
       </div>
-      <div id="active" hidden><span id="conditions"></span><button class="link" id="clear">Clear all</button></div>
+      <div id="active" hidden>
+        <select id="match" aria-label="Search in" hidden>
+          <option value="">Names &amp; paths</option>
+          <option value="exact">Exact name</option>
+          <option value="target">Actual package</option>
+        </select>
+        <span id="conditions"></span><button class="link" id="clear">Clear all</button>
+      </div>
       <div class="columns"><span>Package</span><span>Version</span><span id="last-col">Change</span></div>
       <div id="list" aria-label="Package results"></div>
       <div class="result-foot">
@@ -415,7 +475,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
     <div id="dock"><section class="panel" id="inspector" aria-label="Package details"></section></div>
   </div>
   <footer>
-    <span>Locktrail v0.2.0 · npm lockfiles v2 &amp; v3</span>
+    <span>Locktrail v0.3.0 · npm lockfiles v2 &amp; v3</span>
     <span><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Processed on this device</span>
   </footer>
 </main>
@@ -429,25 +489,32 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
     <button id="pair">Compare two files</button><button id="one">Explore one file</button>
   </div>
   <p id="prompt"></p>
+  <details id="baseline">
+    <summary>Where do I get the older file?</summary>
+    <p>For uncommitted changes, run this from the project root in a Git checkout. Choose a fresh filename to avoid overwriting an existing file.</p>
+    <code>git show HEAD:package-lock.json &gt; before.json</code>
+    <p>Choose <b>before.json</b> under Before and your current <b>package-lock.json</b> under After. For the previous commit, use <code>HEAD^</code> in place of <code>HEAD</code>.</p>
+  </details>
   <div id="slots">
     <label><span>Before</span><input type="file" id="old" accept=".json,application/json"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><b id="old-name"></b><small id="old-meta"></small></label>
     <button id="swap" aria-label="Swap files" title="Swap files"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg></button>
     <label><span id="new-label">After</span><input type="file" id="new" accept=".json,application/json"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><b id="new-name"></b><small id="new-meta"></small></label>
   </div>
-  <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Local only · npm v2 or v3 lockfiles · 32 MiB per file</p>
+  <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Files stay on this device · npm lockfile v2 or v3 · Up to 32 MiB each</p>
   <p role="alert" id="error"></p>
   <button id="run" disabled>Compare files</button>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="dialog-head"><h2 id="guide-title">How Locktrail works</h2><button class="close" aria-label="Close"><svg class="icon"><use href="#close-icon"/></svg></button></div>
-  <h3>Start with a package-lock.json file</h3>
-  <p>Look in the main folder of an npm project, beside <code>package.json</code>. This file lists the packages and versions npm resolved. You can drop it anywhere on this page.</p>
-  <h3>Explore one file</h3>
-  <p>A direct dependency is one your project asks for. An indirect dependency comes through another package. Select a row to see the path. Multi-version shows every copy of a package found at different versions. Untraced means no path could be found.</p>
-  <h3>Compare two files</h3>
-  <p>Use an older copy from Git as <b>Before</b> and your current copy as <b>After</b>. Flags highlight downgrades, major changes, new install scripts and source changes. They do not prove a package is unsafe.</p>
-  <h3>Get around</h3>
-  <p>Press <kbd>/</kbd> to search. Use <kbd>↑</kbd> and <kbd>↓</kbd> in the list to move through packages. Press <kbd>Esc</kbd> to close a window or clear the search.</p>
+  <h3>Why is a package here?</h3>
+  <p>Drop your project’s <code>package-lock.json</code> onto the page to <b>Explore</b> it. Select a row and read the diagram from top to bottom. Your project requests direct packages itself. Other packages bring in indirect ones. <b>Untraced</b> means Locktrail couldn’t find a path.</p>
+  <h3>Which version am I using?</h3>
+  <p>Search for a name like <code>color-math</code>. Choose <b>Exact name</b> to hide packages that only mention it in a path. <b>Actual package</b> groups copies by the package an alias points to. Use <code>color-math@1.8.0</code> to find one version.</p>
+  <h3>What changed after an update?</h3>
+  <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
+  <h3>What deserves a second look?</h3>
+  <p><b>Flagged</b> highlights new install scripts, major version changes, downgrades, changed alias targets and changes to a source at the same version. A flag alone doesn’t tell you whether a package is safe.</p>
+  <p>Press <kbd>/</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to move through rows and <kbd>Esc</kbd> to clear a search or close a dialog.</p>
   <button id="try">Open files</button>
 </dialog>
 <dialog id="exports" aria-labelledby="export-title">
@@ -455,14 +522,14 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   <p id="export-scope"></p>
   <button id="copy"><svg class="icon"><use href="#copy-icon"/></svg>Copy Markdown</button>
   <button id="md"><svg class="icon"><use href="#down-icon"/></svg>Save Markdown</button>
-  <p>Full report, including all rows</p>
+  <p>Full report · All rows in this mode, even when filtered</p>
   <button id="offline"><svg class="icon"><use href="#down-icon"/></svg>Save interactive HTML</button>
   <button id="json"><svg class="icon"><use href="#code-icon"/></svg>Save JSON</button>
   <p class="privacy">Reports contain package names, versions and paths. Check these before sharing.</p>
 </dialog>
 <div id="toast" role="status"></div>
 <noscript>Enable JavaScript to explore this offline report.</noscript>
-<script id="seed" type="application/json">{"report":{"schemaVersion":1,"mode":"compare","before":{"name":"paperplane","version":"1.7.0","count":9,"unresolved":[]},"after":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":3},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"delta":{"level":"major","direction":"upgrade"},"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0}},{"name":"test-pilot","type":"updated","flags":["downgrade"],"fields":["version"],"delta":{"level":"patch","direction":"downgrade"},"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"old-renderer","path":"node_modules/old-renderer","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null},{"name":"mock-clock","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null},{"name":"svg-paths","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}}]},"sample":true,"alternate":{"schemaVersion":1,"mode":"explore","project":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"direct":4,"indirect":7,"untraced":0,"dev":3,"scripts":1,"multiple":2},"packages":[{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot/node_modules/color-math","name":"color-math","package":"color-math","version":"1.8.0","dev":true,"optional":false,"devOptional":false,"versionCount":2,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"color-math","path":"node_modules/test-pilot/node_modules/color-math","version":"1.8.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/frame-cache","name":"frame-cache","package":"frame-cache","version":"1.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"frame-cache","path":"node_modules/frame-cache","version":"1.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0},{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},{"path":"node_modules/tiny-router","name":"tiny-router","package":"tiny-router","version":"1.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"tiny-router","path":"node_modules/tiny-router","version":"1.1.0","kind":"runtime"}]],"omitted":0}]}}</script>
+<script id="seed" type="application/json">{"report":{"schemaVersion":1,"mode":"compare","before":{"name":"paperplane","version":"1.7.0","count":9,"unresolved":[]},"after":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":3},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"delta":{"level":"major","direction":"upgrade"},"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0}},{"name":"test-pilot","type":"updated","flags":["downgrade"],"fields":["version"],"delta":{"level":"patch","direction":"downgrade"},"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"old-renderer","path":"node_modules/old-renderer","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null,"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"mock-clock","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null,"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"svg-paths","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}}]},"sample":true,"alternate":{"schemaVersion":1,"mode":"explore","project":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"direct":4,"indirect":7,"untraced":0,"dev":3,"scripts":1,"multiple":2},"packages":[{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot/node_modules/color-math","name":"color-math","package":"color-math","version":"1.8.0","dev":true,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"color-math","path":"node_modules/test-pilot/node_modules/color-math","version":"1.8.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/frame-cache","name":"frame-cache","package":"frame-cache","version":"1.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"frame-cache","path":"node_modules/frame-cache","version":"1.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0},{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},{"path":"node_modules/tiny-router","name":"tiny-router","package":"tiny-router","version":"1.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"tiny-router","path":"node_modules/tiny-router","version":"1.1.0","kind":"runtime"}]],"omitted":0}]},"focus":""}</script>
 <script>(() => {
 'use strict';
 // Edges follow the installed tree, so a hoisted package can have several parents.
@@ -598,7 +665,11 @@ function graph(lock) {
   const unresolved = [];
   function connect(parent, info) {
     for (const [name, kind] of declarations(info, !parent || parent.workspace)) {
-      const child = lookup(nodes, parent?.path || '', name);
+      // An installed package's peer is supplied beside it or above it.
+      // A private dependency inside that package cannot provide its peer.
+      const from = parent?.path || '';
+      const peer = kind === 'peer' && parent && !parent.local;
+      const child = lookup(nodes, peer ? from.slice(0, Math.max(0, from.lastIndexOf('/node_modules/'))) : from, name);
       if (!child) {
         if (kind === 'runtime' || kind === 'dev') {
           unresolved.push({ parent: parent?.path || '', name, kind });
@@ -617,18 +688,24 @@ function graph(lock) {
   connect(null, root);
   for (const node of new Set(nodes.values())) connect(node, node.info);
 
-  const versions = new Map();
+  // Index actual package names once, including npm aliases and nested copies.
+  const copies = new Map();
   for (const node of installed.values()) {
     const key = node.info.name || node.name;
-    if (!versions.has(key)) versions.set(key, new Set());
-    if (node.info.version) versions.get(key).add(node.info.version);
+    if (!copies.has(key)) copies.set(key, { count: 0, versions: new Set(), unknown: 0 });
+    const group = copies.get(key);
+    group.count++;
+    if (node.info.version) group.versions.add(node.info.version);
+    else group.unknown++;
   }
   for (const node of installed.values()) {
-    node.versionCount = versions.get(node.info.name || node.name).size;
+    const group = copies.get(node.info.name || node.name);
+    node.versionCount = group.versions.size;
+    node.copyCount = group.count;
   }
   const name = root.name || (typeof lock.name === 'string' && lock.name) || 'project';
   const version = root.version || (typeof lock.version === 'string' && lock.version) || null;
-  return { installed, project: { name, version, count: installed.size, unresolved } };
+  return { installed, copies, project: { name, version, count: installed.size, unresolved } };
 }
 
 // Compare the immediate edges independently of the 12 displayed trails.
@@ -721,6 +798,20 @@ function versionDelta(before, after) {
   return { level: levels[index], direction: diffs[index] < 0 ? 'upgrade' : 'downgrade' };
 }
 
+// The first @ in a scoped name belongs to the name. A trailing @version
+// selects a specific copy. Keep prerelease/build identifiers case sensitive.
+function packageQuery(input = '') {
+  const value = input.trim();
+  const spec = /^((?:@[^@/\s]+\/)?[^@/\s]+)@([^@/\s]+)$/.exec(value);
+  return { name: (spec ? spec[1] : value).toLowerCase(), version: spec?.[2] };
+}
+
+function matchesPackage(item, { name, version }, targetOnly = false) {
+  if (!item || (version !== undefined && item.version !== version)) return false;
+  return item.package.toLowerCase() === name || (!targetOnly && item.name.toLowerCase() === name);
+}
+
+
 
 
 
@@ -735,6 +826,7 @@ function snapshot(node) {
     optional: node.info.optional === true,
     devOptional: node.info.devOptional === true,
     versionCount: node.versionCount,
+    copyCount: node.copyCount,
     parents: requesters(node),
     script: node.info.hasInstallScript === true,
     direct: node.starts.length !== 0,
@@ -749,7 +841,7 @@ function identity(node) {
 function uniqueUnmatched(from, to) {
   const groups = new Map();
   for (const [path, node] of from) {
-    if (to.has(path)) continue;
+    if (to.has(path) || !node.info.version) continue;
     const key = identity(node);
     groups.set(key, groups.has(key) ? null : node);
   }
@@ -794,7 +886,10 @@ function describe(before, after) {
   else if (!after) type = 'removed';
   else {
     const samePackage = (a.name || before.name) === (b.name || after.name);
-    if (!samePackage) fields.push('package');
+    if (!samePackage) {
+      fields.push('package');
+      flags.push('alias');
+    }
     if (a.version !== b.version) {
       fields.push('version');
       if (samePackage) delta = versionDelta(a.version, b.version);
@@ -823,7 +918,7 @@ function describe(before, after) {
 
 function priority(change) {
   if (change.flags.includes('script')) return 0;
-  if (change.flags.includes('source')) return 1;
+  if (change.flags.includes('source') || change.flags.includes('alias')) return 1;
   if (change.flags.includes('major')) return 2;
   if (change.flags.includes('downgrade')) return 3;
   return 4;
@@ -834,10 +929,24 @@ function compare(beforeLock, afterLock) {
   const before = graph(beforeLock);
   const after = graph(afterLock);
   const changes = [];
+  const remaining = new Map();
   const totals = { added: 0, updated: 0, removed: 0, moved: 0, metadata: 0, flagged: 0 };
   for (const [a, b] of pairs(before.installed, after.installed)) {
     const change = describe(a, b);
     if (!change) continue;
+    if (change.type === 'removed') {
+      const name = change.before.package;
+      if (!remaining.has(name)) {
+        const group = after.copies.get(name);
+        // Bound repeated data in the serialized report when many copies disappear.
+        remaining.set(name, {
+          count: group?.count || 0, unknown: group?.unknown || 0,
+          versionCount: group?.versions.size || 0,
+          versions: group ? [...group.versions].sort().slice(0, 4) : [],
+        });
+      }
+      change.remaining = remaining.get(name);
+    }
     changes.push(change);
     totals[change.type]++;
     if (change.flags.length) totals.flagged++;
@@ -854,9 +963,17 @@ function scopeOf(entry) {
 
 // A snapshot is not a diff against an empty project. In particular, a
 // recorded install hook does not imply a newly introduced script.
-function explore(lock) {
+function explore(lock, { why } = {}) {
   const { installed, project } = graph(lock);
-  const packages = Array.from(installed.values(), snapshot);
+  const query = why === undefined ? null : packageQuery(why);
+  if (query && !query.name) throw new Error('Provide a package name or name@version.');
+  const packages = [];
+  for (const node of installed.values()) {
+    if (query && !matchesPackage({
+      name: node.name, package: node.info.name || node.name, version: node.info.version,
+    }, query)) continue;
+    packages.push(snapshot(node));
+  }
   const totals = { direct: 0, indirect: 0, untraced: 0, dev: 0, scripts: 0, multiple: 0 };
   for (const entry of packages) {
     totals[scopeOf(entry)]++;
@@ -865,10 +982,11 @@ function explore(lock) {
     if (entry.versionCount > 1) totals.multiple++;
   }
   packages.sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.path, b.path));
-  return { schemaVersion: 1, mode: 'explore', project, totals, packages };
+  return { schemaVersion: 1, mode: 'explore', project, totals, packages,
+    ...(query && { why: why.trim() }) };
 }
 
-const policies = ['any', 'added', 'major', 'script', 'source', 'downgrade'];
+const policies = ['any', 'added', 'major', 'script', 'source', 'alias', 'downgrade'];
 
 function fails(report, rules) {
   if (report.mode === 'explore') throw new Error('Change policies require a comparison.');
@@ -889,7 +1007,7 @@ function clean(value) {
 
 const labels = {
   major: 'Major change', script: 'New install script', source: 'Source changed',
-  downgrade: 'Downgrade',
+  downgrade: 'Downgrade', alias: 'Alias target changed',
 };
 const fieldLabels = {
   direct: 'Direct dependency status', dev: 'Dev-only status', path: 'Install path',
@@ -906,6 +1024,18 @@ function deltaLabel(delta) {
   return level + ' ' + delta.direction;
 }
 
+function remainingLabel({ count }) {
+  if (!count) return 'No copies remain';
+  return count === 1 ? '1 copy remains' : `${count} copies remain`;
+}
+
+function remainingVersions({ versions, versionCount, unknown }) {
+  const pieces = versions.map(clean);
+  if (versionCount > versions.length) pieces.push(`+${versionCount - versions.length} more versions`);
+  if (unknown) pieces.push(`${unknown} with unknown version`);
+  return pieces.join(', ');
+}
+
 function notes(change) {
   const result = change.flags.filter(f => !change.delta || !['major', 'downgrade'].includes(f))
     .map(flag => labels[flag]);
@@ -916,7 +1046,7 @@ function notes(change) {
   if (change.fields.includes('optional')) result.push(change.after.optional ? 'Now optional' : 'Optional flag removed');
   if (change.fields.includes('devOptional')) result.push('Development and optional use changed');
   if (change.before?.script && change.after && !change.after.script) result.push('Script removed');
-  if (change.fields.includes('package')) result.push('Alias target changed');
+  if (change.remaining) result.push(remainingLabel(change.remaining));
   return result;
 }
 
@@ -972,6 +1102,10 @@ function summary(report) {
   const t = report.totals;
   if (report.mode === 'explore') {
     const count = report.project.count;
+    if (report.why) {
+      const matches = t.direct + t.indirect + t.untraced;
+      return `Matches · ${matches} of ${count} installations · ${t.direct} direct · ${t.indirect} indirect · ${t.untraced} untraced`;
+    }
     return `${count} install${count === 1 ? '' : 's'} · ${t.direct} direct · ${t.indirect} indirect · ${t.untraced} untraced · ${t.scripts} with scripts · ${t.multiple} with multiple versions`;
   }
   return `${t.added} added · ${t.updated} updated · ${t.removed} removed · ${t.moved} moved · ${t.metadata} metadata · ${t.flagged} flagged`;
@@ -987,6 +1121,7 @@ function reportRows(report, limit) {
   return report.changes.slice(0, limit).map(c => {
     const item = c.after || c.before;
     const lines = trailsText(item);
+    if (c.remaining?.count) lines.push('Still installed · ' + remainingVersions(c.remaining));
     if (c.fields.includes('parents') || c.fields.includes('direct')) {
       lines.push('Previously requested by ' + parentList(c.before),
         'Now requested by ' + parentList(c.after));
@@ -1004,6 +1139,7 @@ function moreLines(report, limit) {
 }
 
 function emptyText(report) {
+  if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
   return report.mode === 'explore' ? 'No package installations found.' : 'No dependency changes detected.';
 }
 
@@ -1011,6 +1147,7 @@ function text(report, limit = Infinity) {
   const title = report.mode === 'explore' ? clean(report.project.name)
     : `${clean(report.before.name)} → ${clean(report.after.name)}`;
   const lines = ['Locktrail  ' + title, summary(report), ...diagnostics(report)];
+  if (report.why) lines.splice(1, 0, 'Package · ' + clean(report.why));
   const rows = reportRows(report, limit);
   if (!rows.length) lines.push('', emptyText(report));
   for (const row of rows) {
@@ -1033,6 +1170,7 @@ function markdown(report, limit = Infinity) {
   const inventory = report.mode === 'explore';
   const title = inventory ? 'package inventory' : 'dependency review';
   const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
+  if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
   if (!rows.length) return [...lines, emptyText(report), ''].join('\n');
   lines.push(`| ${inventory ? 'Scope' : 'Change'} | Package | Version | Route from project | Review |`,
@@ -1051,6 +1189,7 @@ function markdown(report, limit = Infinity) {
 
 
 
+
 // Wrap only the rows displayed in the UI. Downloads keep the CLI schema.
 function rowsFor(report) {
   if (report.mode !== 'explore') return report.changes;
@@ -1063,7 +1202,7 @@ function categories(report) {
   const t = report.totals;
   if (report.mode === 'explore') {
     return [
-      ['all', 'All installs', report.project.count, 'layers'],
+      ['all', 'All installs', report.packages.length, 'layers'],
       ['direct', 'Direct', t.direct, 'box'],
       ['indirect', 'Indirect', t.indirect, 'route'],
       ['multiple', 'Multi-version', t.multiple, 'copy'],
@@ -1094,17 +1233,20 @@ function inGroup(row, group) {
   }
 }
 
-function matchesEntry(item, query) {
+function matchesEntry(item, input, match = '') {
   if (!item) return false;
+  const spec = typeof input === 'string' ? packageQuery(input) : input;
+  const query = spec.name;
   if (!query) return true;
+  if (match || spec.version !== undefined) return matchesPackage(item, spec, match === 'target');
   const contains = text => text && text.toLowerCase().includes(query);
   return [item.package, item.path, item.version, item.name].some(contains) ||
     item.parents.some(parent => contains(parent.name)) ||
     item.trails.some(steps => steps.some(step => contains(step.name)));
 }
 
-function filterRows(rows, { query = '', group = 'all', usage = '', scope = '', reason = '', sort = '' } = {}) {
-  const q = query.trim().toLowerCase();
+function filterRows(rows, { query = '', match = '', group = 'all', usage = '', scope = '', reason = '', sort = '' } = {}) {
+  const q = packageQuery(query);
   const result = rows.filter(row => {
     const item = row.after || row.before;
     if (!inGroup(row, group)) return false;
@@ -1112,11 +1254,17 @@ function filterRows(rows, { query = '', group = 'all', usage = '', scope = '', r
     if (usage === 'dev' && !item.dev) return false;
     if (usage === 'runtime' && item.dev) return false;
     if (usage === 'optional' && !item.optional && !item.devOptional) return false;
-    if (reason === 'parents') {
+    if (reason === 'remaining') {
+      if (!row.remaining?.count) return false;
+    } else if (reason === 'parents') {
       if (!row.fields.includes('parents') && !row.fields.includes('direct')) return false;
     } else if (reason && !row.flags.includes(reason)) return false;
-    return matchesEntry(row.after, q) || matchesEntry(row.before, q);
+    return matchesEntry(row.after, q, match) || matchesEntry(row.before, q, match);
   });
+  if (q.name && !sort && !match && !q.version) {
+    const exact = row => matchesPackage(row.after, q) || matchesPackage(row.before, q);
+    result.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+  }
   if (sort === 'name') result.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === 'direct') {
     result.sort((a, b) => Number((b.after || b.before).direct) - Number((a.after || a.before).direct));
@@ -1128,25 +1276,30 @@ function filterRows(rows, { query = '', group = 'all', usage = '', scope = '', r
   return result;
 }
 
-function initialSide(row, query) {
+function initialSide(row, query, match = '') {
   if (!row.after) return 'before';
-  return matchesEntry(row.after, query.trim().toLowerCase()) ? 'after' : 'before';
+  if (!row.before || !query.trim()) return 'after';
+  const q = packageQuery(query);
+  if (matchesPackage(row.before, q, match === 'target') && !matchesPackage(row.after, q, match === 'target')) return 'before';
+  return matchesEntry(row.after, q, match) ? 'after' : 'before';
 }
 
 function statusLabel(row) {
   if (row.type === 'installed') {
     return { direct: 'Direct', indirect: 'Indirect', untraced: 'Untraced' }[scopeOf(row.after)];
   }
+  if (row.flags.includes('alias')) return 'Alias changed';
   if (row.delta?.direction === 'downgrade') return 'Downgrade';
   if (row.delta?.direction === 'upgrade') return deltaLabel(row.delta).split(' ')[0];
   if (row.fields.includes('parents') && row.type === 'metadata') return 'Usage';
   return row.type[0].toUpperCase() + row.type.slice(1);
 }
 
-function explainPath(item, past = false) {
+function explainPath(item, past = false, chosen) {
   const verb = past ? 'was' : 'is';
-  if (item.direct) {
-    const kind = item.parents.find(p => !p.path)?.kind;
+  const route = item.trails[chosen];
+  if (route ? route.length === 1 : item.direct) {
+    const kind = route?.[0].kind || item.parents.find(p => !p.path)?.kind;
     const type = { dev: 'a development dependency', optional: 'an optional dependency',
       peer: 'a peer dependency', runtime: 'a dependency' }[kind] || 'a dependency';
     return `This package ${verb} listed directly in your project as ${type}.`;
@@ -1155,7 +1308,7 @@ function explainPath(item, past = false) {
     return item.omitted ? 'All recorded paths exceed the display limit.'
       : 'No path leads here from the project or its workspaces. The lockfile may be incomplete.';
   }
-  const [a, b] = item.trails;
+  const [a, b] = route ? [route] : item.trails;
   const roots = item.trails.length + item.omitted;
   const parent = a[a.length - 2];
   if (roots === 2 && b && a.length === 2 && b.length === 2 &&
@@ -1170,7 +1323,7 @@ function explainPath(item, past = false) {
   }
   const reason = { optional: 'an optional dependency', peer: 'a peer dependency',
     dev: 'a development dependency' }[a[a.length - 1].kind] || 'a dependency';
-  const other = roots > 1 ? ` ${roots - 1} other path${roots === 2 ? '' : 's'} recorded.` : '';
+  const other = !route && roots > 1 ? ` ${roots - 1} other path${roots === 2 ? '' : 's'} recorded.` : '';
   return clean(`This ${verb} ${reason} of ${parent.name}.` + other);
 }
 
@@ -1253,8 +1406,8 @@ async function copyOrSave(data, filename, type) {
 
 
 const explanations = {
-  script: 'npm records a script that can run during installation. Check what it does before installing.',
-  major: 'The first version number changed. Check the release notes for compatibility changes.',
+  script: 'This package can run code during installation. Check its install script before running npm install.',
+  major: 'The first version number changed. Check the release notes for breaking changes.',
   downgrade: 'The new version is older. Check that this rollback was intentional.',
   source: 'The download location or integrity hash changed without a version change. Check the source.',
 };
@@ -1280,9 +1433,10 @@ function tier(steps, last) {
   return row;
 }
 
-function diagram(entry) {
+function diagram(entry, past, why) {
   const { trails, omitted } = entry;
   const box = el('div', 'diagram');
+  why.textContent = explainPath(entry, past);
   if (!trails.length) {
     box.append(el('div', 'untraced', omitted ? 'Path exceeds 64 steps.' : 'No recorded path'));
     return box;
@@ -1293,7 +1447,9 @@ function diagram(entry) {
   const fork = trails.length === 2 && a.length > 1 && a.length === b.length &&
     a.slice(1).every((s, i) => s.path === b[i + 1].path && s.kind === b[i + 1].kind && s.name === b[i + 1].name);
   const drawing = el('div', 'drawing');
-  function draw(steps) {
+  function draw(index) {
+    const steps = trails[index];
+    if (!fork && trails.length > 1) why.textContent = explainPath(entry, past, index);
     drawing.textContent = '';
     steps.forEach((s, i) => {
       drawing.append(tier(fork && !i ? [a[0], b[0]] : [s], i === steps.length - 1));
@@ -1307,12 +1463,12 @@ function diagram(entry) {
       const label = steps.length === 1 ? 'Direct' : 'Via ' + clean(steps[0].name);
       choose.append(new Option(`${i + 1}. ${label}`, String(i)));
     });
-    choose.onchange = () => draw(trails[Number(choose.value)]);
+    choose.onchange = () => draw(Number(choose.value));
     box.append(choose);
   }
-  draw(a);
+  draw(0);
   box.append(drawing);
-  if (omitted) box.append(el('small', '', `${omitted} additional path(s) exceed the display limits.`));
+  if (omitted) box.append(el('small', '', `${omitted} more ${omitted === 1 ? 'path exceeds' : 'paths exceed'} the display limits.`));
   return box;
 }
 
@@ -1337,7 +1493,7 @@ function facts(entry, row) {
 
 function versionsList(related, entry, select) {
   const section = el('details', 'facts');
-  section.append(el('summary', '', `${entry.versionCount} versions in this lockfile`));
+  section.append(el('summary', '', `${entry.copyCount} copies in this lockfile · ${entry.versionCount} known version${entry.versionCount === 1 ? '' : 's'}`));
   for (const row of related) {
     const item = row.after;
     const button = el('button', 'version-link');
@@ -1349,7 +1505,7 @@ function versionsList(related, entry, select) {
   return section;
 }
 
-function renderDetail(panel, row, { side, changeSide, move, index, count, close, related, select }) {
+function renderDetail(panel, row, { side, changeSide, move, index, count, close, related, select, exploreCopies }) {
   panel.textContent = '';
   if (!row) {
     panel.append(el('div', 'empty', 'Package details will appear here when a row is available.'));
@@ -1379,12 +1535,37 @@ function renderDetail(panel, row, { side, changeSide, move, index, count, close,
   if (entry.dev) meta.append(el('span', '', 'Dev only'));
   if (entry.devOptional) meta.append(el('span', '', 'Dev and optional'));
   else if (entry.optional) meta.append(el('span', '', 'Optional'));
-  if (row.delta) meta.append(el('span', '', deltaLabel(row.delta)));
+  if (row.delta && !row.flags.includes('major') && !row.flags.includes('downgrade')) {
+    meta.append(el('span', '', deltaLabel(row.delta)));
+  }
   panel.append(meta);
   for (const flag of row.flags) {
     if (flag === 'major' && row.flags.includes('downgrade')) continue;
-    const label = flag === 'downgrade' && row.flags.includes('major') ? 'Major downgrade' : labels[flag];
-    panel.append(reviewNote(label, explanations[flag]));
+    const label = ['major', 'downgrade'].includes(flag) && row.delta ? deltaLabel(row.delta) : labels[flag];
+    const message = flag === 'alias'
+      ? `${row.name} now points to ${row.after.package} instead of ${row.before.package}. Check that you expected a different package.`
+      : explanations[flag];
+    panel.append(reviewNote(label, message));
+  }
+  const remaining = row.remaining;
+  if (remaining || (!inventory && row.after?.copyCount > 1)) {
+    const summary = el('div', 'copies');
+    if (remaining) {
+      summary.append(el('strong', '', remainingLabel(remaining) + ' in the new lockfile'));
+      summary.append(el('p', '', remaining.count
+        ? `${entry.package} · ${remainingVersions(remaining)}`
+        : `This was the last recorded installation of ${entry.package}.`));
+    } else {
+      summary.append(el('strong', '', `${row.after.copyCount} copies of ${row.after.package} in the new lockfile`));
+    }
+    if (exploreCopies && (remaining?.count || row.after)) {
+      const label = remaining?.count === 1 ? 'Trace remaining copy' : 'Explore all copies';
+      const button = el('button', '', label);
+      button.append(symbol('arrow'));
+      button.onclick = () => exploreCopies((row.after || row.before).package);
+      summary.append(button);
+    }
+    panel.append(summary);
   }
   if (inventory && entry.script) panel.append(reviewNote('Install script', explanations.script));
   if (row.fields.includes('parents') || row.fields.includes('direct')) {
@@ -1404,7 +1585,7 @@ function renderDetail(panel, row, { side, changeSide, move, index, count, close,
     }
     panel.append(tabs);
   }
-  if (inventory && entry.versionCount > 1) panel.append(versionsList(related, entry, select));
+  if (inventory && related.length > 1) panel.append(versionsList(related, entry, select));
   const header = el('div', 'diagram-title');
   const n = entry.trails.length + entry.omitted;
   header.append(el('h3', '', side === 'before' ? 'Why was it installed?' : 'Why is it installed?'));
@@ -1414,7 +1595,9 @@ function renderDetail(panel, row, { side, changeSide, move, index, count, close,
     copy.append(el('span', '', n === 1 ? 'Copy path' : 'Copy paths'));
     header.append(copy);
   }
-  panel.append(header, el('p', 'why', explainPath(entry, side === 'before')), diagram(entry), facts(entry, row));
+  const why = el('p', 'why');
+  why.setAttribute('aria-live', 'polite');
+  panel.append(header, why, diagram(entry, side === 'before', why), facts(entry, row));
 }
 
 
@@ -1440,15 +1623,18 @@ function setupPicker(onReady) {
   const picker = $('#picker');
   const files = { old: null, new: null };
   let single;
+  let focus;
   let serial = 0;
 
   function updateSlots() {
     serial++;
+    focus = undefined;
     press($('#one'), single);
     press($('#pair'), !single);
     $('#prompt').textContent = single
-      ? 'Open package-lock.json to see what your project uses and why.'
-      : 'Choose an older and a newer copy of package-lock.json.';
+      ? 'Choose package-lock.json from the folder that contains package.json. Select any package to trace its path.'
+      : 'Choose two copies of package-lock.json from the same project. Put the older one first.';
+    $('#baseline').hidden = single;
     $('#old').parentNode.hidden = $('#swap').hidden = single;
     $('#slots').classList.toggle('single', single);
     $('#new-label').textContent = single ? 'Your lockfile' : 'After';
@@ -1464,11 +1650,13 @@ function setupPicker(onReady) {
     $('#run').disabled = !files.new || (!single && !files.old);
   }
 
-  function open(mode, current = null, old = null) {
+  function open(mode, current = null, old = null, initialView) {
     single = mode === 'explore';
     files.old = old;
     files.new = current;
+    $('#baseline').open = false;
     updateSlots();
+    focus = initialView;
     picker.showModal();
   }
 
@@ -1534,7 +1722,7 @@ function setupPicker(onReady) {
       ]);
       if (!picker.open || token !== serial) return;
       const report = single ? explore(after) : compare(before, after);
-      onReady(report, files.new);
+      onReady(report, files.new, focus);
       picker.close();
     } catch (error) {
       if (token !== serial) return;
@@ -1549,6 +1737,8 @@ function setupExports(current) {
   // Save only the original, unpopulated UI shell. Exports insert the computed
   // report, never File objects, raw lockfiles or the previous user's data.
   const shell = document.documentElement.cloneNode(true);
+  // Relative links between hosted examples would break in a downloaded file.
+  shell.querySelector('#story .other')?.remove();
   const data = shell.querySelector('#seed');
   data.textContent = '';
   const dialog = $('#exports');
@@ -1564,6 +1754,8 @@ function setupExports(current) {
       const { visible, report, sample, alternate } = current();
       dialog.close();
       if (action === 'offline') {
+        const story = shell.querySelector('#story');
+        if (story) story.hidden = !sample;
         data.textContent = JSON.stringify({ report, sample, alternate: sample ? alternate : null }).replace(/</g, '\\u003c');
         download('<!doctype html>\n' + shell.outerHTML, 'locktrail-report.html', 'text/html');
         data.textContent = '';
@@ -1576,6 +1768,7 @@ function setupExports(current) {
     };
   }
 }
+
 
 
 
@@ -1600,11 +1793,22 @@ let category;
 let selected;
 let side;
 let page;
+let views = new WeakMap();
+
+function rememberView() {
+  views.set(report, {
+    query: $('#query').value, match: $('#match').value, group: category, side,
+    path: (selected?.after || selected?.before)?.path, expanded: !$('#options').hidden,
+    scroll: $('#list').scrollTop,
+    ...Object.fromEntries(options.map(key => [key, $('#' + key).value])),
+  });
+}
 
 setupExports(() => ({ visible: filtered, report, sample: original && seed.sample, alternate }));
-const openPicker = setupPicker((next, file) => {
+const openPicker = setupPicker((next, file, focus) => {
   const previous = currentFile === file && report.mode !== next.mode ? report : null;
-  reset(next, false, file, previous);
+  if (previous) rememberView();
+  reset(next, false, file, previous, focus);
 });
 
 function describeProject() {
@@ -1663,14 +1867,19 @@ function showFilters(show) {
   $('#options').hidden = !show;
 }
 
-function clearFilters() {
-  category = 'all';
-  $('#query').value = '';
-  for (const key of options) $('#' + key).value = '';
-  filter();
+function applyView(state = {}) {
+  category = state.group || 'all';
+  $('#query').value = state.query || '';
+  $('#match').value = state.match || '';
+  for (const key of options) $('#' + key).value = state[key] || '';
+  filter(state);
 }
 
-function reset(next, isOriginal, file = null, other = null) {
+function clearFilters() {
+  applyView();
+}
+
+function reset(next, isOriginal, file = null, other = null, focus) {
   report = next;
   alternate = other;
   currentFile = file;
@@ -1680,6 +1889,7 @@ function reset(next, isOriginal, file = null, other = null) {
   selected = null;
   $('#title').textContent = inventory ? 'Package explorer' : 'Dependency changes';
   $('#sample').hidden = !original || !seed.sample;
+  if ($('#story')) $('#story').hidden = $('#sample').hidden;
   $('#restore').hidden = original;
   $('#restore').textContent = seed.sample ? 'Back to demo' : 'Reset report';
   $('#last-col').textContent = inventory ? 'Type' : 'Change';
@@ -1690,13 +1900,22 @@ function reset(next, isOriginal, file = null, other = null) {
   press($('#compare'), !inventory);
   describeProject();
   groupButtons();
-  showFilters(false);
-  clearFilters();
+  const state = focus || views.get(next) || {};
+  if (!state.path && original && !inventory && $('#story')?.dataset.start) {
+    selected = rows.find(row => row.name === $('#story').dataset.start);
+  }
+  showFilters(Boolean(state.expanded));
+  applyView(state);
+  if (focus?.trace && mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
 }
 
-function filter() {
+function filter(state = {}) {
   const query = $('#query').value.trim();
-  const settings = { query, group: category };
+  const versioned = packageQuery(query).version !== undefined;
+  if (!query) $('#match').value = '';
+  $('#match').hidden = !query || versioned;
+  const match = $('#match').value;
+  const settings = { query, group: category, match };
   const active = [];
   for (const key of options) {
     const select = $('#' + key);
@@ -1708,11 +1927,15 @@ function filter() {
   $('#active').hidden = !active.length && !query && category === 'all';
   if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
   filtered = filterRows(rows, settings);
+  if (versioned) active.unshift('Exact version');
   $('#conditions').textContent = [`${filtered.length} of ${rows.length}`, ...active].join(' · ');
-  page = 0;
-  if (!filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
-  side = selected ? initialSide(selected, query) : 'after';
+  const restored = state.path && filtered.find(row => (row.after || row.before).path === state.path);
+  if (restored) selected = restored;
+  else if (query || !filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
+  page = restored ? Math.floor(filtered.indexOf(restored) / pageSize) : 0;
+  side = restored && restored[state.side] ? state.side : selected ? initialSide(selected, query, match) : 'after';
   listRows();
+  if (restored) $('#list').scrollTop = state.scroll;
   details();
 }
 
@@ -1720,13 +1943,19 @@ function emptyState() {
   const box = el('div', 'empty');
   const hasFilters = rows.length > 0;
   const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
-  const hint = hasFilters ? 'Try another name or clear the current filters.'
+  const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'
+      : 'Compare only shows changes. Look in Explore for unchanged packages.')
     : inventory ? 'This file contains no installed packages to show.'
     : 'The installed packages match on all fields Locktrail checks.';
   box.append(symbol(hasFilters ? 'search' : 'layers'), el('h3', '', title), el('p', '', hint));
   const action = el('button', '', hasFilters ? 'Clear filters' : 'Open files');
   action.onclick = () => hasFilters ? clearFilters() : openPicker(report.mode);
   box.append(action);
+  if (!inventory && (alternate || currentFile)) {
+    const explore = el('button', 'link', 'Search the new lockfile');
+    explore.onclick = () => switchMode('explore', { query: $('#query').value, match: $('#match').value });
+    box.append(explore);
+  }
   return box;
 }
 
@@ -1747,6 +1976,7 @@ function rowElement(row, index) {
     pkg.append(flag);
   }
   const descriptor = [];
+  if (row.remaining?.count) descriptor.push('Still installed');
   if (item.dev) descriptor.push('Dev only');
   if (item.devOptional) descriptor.push('Dev and optional');
   else if (item.optional) descriptor.push('Optional');
@@ -1794,10 +2024,14 @@ function listRows() {
 
 function details() {
   const index = filtered.indexOf(selected);
-  const related = inventory && selected?.after.versionCount > 1
+  const related = inventory && selected?.after.copyCount > 1
     ? rows.filter(r => r.after.package === selected.after.package) : [];
   renderDetail(panel, selected, {
     side, index, count: filtered.length, related,
+    exploreCopies: (alternate || currentFile) ? name => {
+      if (sheet.open) sheet.close();
+      switchMode('explore', { query: name, match: 'target', trace: true });
+    } : null,
     changeSide(value) {
       side = value;
       details();
@@ -1815,7 +2049,7 @@ function details() {
 function selectRow(row, source, step = 0) {
   if (!row) return;
   selected = row;
-  side = initialSide(row, $('#query').value);
+  side = initialSide(row, $('#query').value, $('#match').value);
   const index = filtered.indexOf(row);
   const targetPage = Math.floor(index / pageSize);
   if (targetPage !== page) {
@@ -1849,36 +2083,57 @@ function selectRow(row, source, step = 0) {
 }
 
 sheet.onclose = () => {
+  // A single surviving copy can immediately reopen the sheet in Explore.
+  if (sheet.open) return;
   $('#dock').append(panel);
   $('#list [aria-pressed="true"]')?.focus({ preventScroll: true });
 };
 function resize() {
   if (!mobile.matches && sheet.open) sheet.close();
-  $('#query').placeholder = mobile.matches ? 'Search packages' : 'Search packages, paths or versions';
+  $('#query').placeholder = mobile.matches ? 'Package or version' : 'Search a package, name@version or path';
   details();
 }
 mobile.addEventListener('change', resize);
 
+function switchMode(mode, focus) {
+  if (mode === report.mode) {
+    if (focus) applyView(focus);
+    return;
+  }
+  if (alternate?.mode === mode) {
+    rememberView();
+    reset(alternate, original, currentFile, report, focus);
+  } else {
+    openPicker(mode, currentFile, null, focus);
+    if (currentFile && mode === 'explore') $('#run').click();
+  }
+}
+
 for (const mode of ['compare', 'explore']) {
-  $('#' + mode).onclick = () => {
-    if (mode === report.mode) return;
-    if (alternate?.mode === mode) {
-      reset(alternate, original, currentFile, report);
-    } else {
-      openPicker(mode, currentFile);
-      if (currentFile && mode === 'explore') $('#run').click();
-    }
+  $('#' + mode).onclick = () => switchMode(mode);
+}
+for (const example of document.querySelectorAll('#story button[data-mode]')) {
+  example.onclick = () => {
+    const { mode, query, reason } = example.dataset;
+    switchMode(mode, { query, reason, match: query ? 'exact' : '' });
+    if (mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
+    else $('#query').focus({ preventScroll: true });
   };
 }
 
 $('#open').onclick = () => openPicker(report.mode);
 $('#help').onclick = () => $('#guide').showModal();
 $('#try').onclick = () => { $('#guide').close(); openPicker(report.mode); };
-$('#restore').onclick = () => reset(seed.report, true, null, seed.alternate);
+function start() {
+  views = new WeakMap();
+  reset(seed.report, true, null, seed.alternate, seed.focus ? { query: seed.focus, match: 'exact' } : undefined);
+}
+$('#restore').onclick = start;
 for (const btn of document.querySelectorAll('button.close')) btn.onclick = () => btn.closest('dialog').close();
-$('#query').oninput = filter;
+$('#query').oninput = () => filter();
+$('#match').onchange = () => filter();
 $('#filters').onclick = () => showFilters($('#options').hidden);
-for (const key of options) $('#' + key).onchange = filter;
+for (const key of options) $('#' + key).onchange = () => filter();
 $('#clear').onclick = () => { clearFilters(); $('#query').focus(); };
 $('#prev').onclick = () => selectRow(filtered[(page - 1) * pageSize], 'page');
 $('#next').onclick = () => selectRow(filtered[(page + 1) * pageSize], 'page');
@@ -1904,7 +2159,7 @@ document.addEventListener('keydown', event => {
     selectRow(filtered[Number(row.dataset.index) + (event.key === 'ArrowDown' ? 1 : -1)], 'keyboard');
   }
 });
-reset(seed.report, true, null, seed.alternate);
+start();
 resize();
 
 })();</script>

@@ -22,6 +22,9 @@ test('hosted examples link to each other and distinguish the two Zod copies', t 
   const removed = report.changes.find(item => item.name === 'zod');
   assert.equal(removed.type, 'removed');
   assert.equal(removed.before.version, '3.25.76');
+  assert.deepEqual(removed.remaining, { count: 1, unknown: 0, versionCount: 1, versions: ['4.6.7'] });
+  assert.ok(expo.includes('data-start="zod"'));
+  assert.ok(home.includes('data-query="color-math"'));
   assert.deepEqual(removed.before.trails[0].map(s => s.name), ['mobile', 'expo', '@expo/cli', 'zod']);
   assert.equal(alternate.packages.find(p => p.name === 'zod').version, '4.6.7');
   assert.equal(report.after.unresolved.length + report.before.unresolved.length, 0);

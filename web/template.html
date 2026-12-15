@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{HASH}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locktrail · Dependency review</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="compare-icon" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4 4-4-4 4-4"/></symbol>
+  <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="down-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4c4-4 10 4 14 0v11c-4 4-10-4-14 0"/></symbol>
+  <symbol id="box-icon" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5m-9 5L3 7m4-2 10 5"/></symbol>
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36">
+        <rect width="36" height="36" rx="10" fill="#c0f581"/>
+        <g fill="none" stroke="#17251f" stroke-width="2.5"><path d="M12 12v13m0-5c0-6 12-2 12-9"/>
+        <circle cx="12" cy="10" r="2.6" fill="#17251f"/><circle cx="24" cy="10" r="2.6" fill="#17251f"/><circle cx="12" cy="26" r="2.6" fill="#17251f"/></g>
+      </svg>Locktrail
+    </div>
+    <div class="actions">
+      <span class="offline"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Runs locally</span>
+      <button id="restore" hidden>Reset report</button>
+      <button class="primary" id="open"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare files</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <div>
+      <div class="project"><span id="project"></span><span id="sample">Example</span></div>
+      <h1>Dependency changes</h1>
+    </div>
+    <div class="actions">
+      <button id="copy"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>Copy Markdown</span></button>
+      <button id="json"><svg class="icon" aria-hidden="true"><use href="#down-icon"/></svg>JSON</button>
+    </div>
+  </div>
+  <div class="board">
+    <section class="results panel" aria-label="Changes">
+      <div class="tools">
+        <div class="finder"><svg class="icon" aria-hidden="true"><use href="#search-icon"/></svg>
+          <input type="search" id="query" placeholder="Find a package or dependency path" aria-label="Find a package or dependency path">
+          <kbd>/</kbd>
+        </div>
+        <button id="flagged" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#flag-icon"/></svg><span></span></button>
+      </div>
+      <div id="filters" role="group" aria-label="Filter by change"></div>
+      <div class="columns"><span>Package</span><span>Version</span><span>Change</span></div>
+      <div id="list" aria-label="Changed packages"></div>
+      <div class="result-foot"><span id="count" aria-live="polite"></span><button id="more" hidden>Show more</button></div>
+    </section>
+    <section class="panel" id="inspector" aria-label="Dependency paths" aria-live="polite" tabindex="-1"></section>
+  </div>
+  <footer><span>Locktrail · npm lockfile v2 &amp; v3</span><span>Files stay on this device.</span></footer>
+</main>
+<dialog id="picker" aria-labelledby="pick-title">
+  <div class="dialog-head">
+    <h2 id="pick-title">Compare lockfiles</h2>
+    <button id="close" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#close-icon"/></svg></button>
+  </div>
+  <p>Pick two versions of <code>package-lock.json</code>. Each file can be up to 32 MiB.</p>
+  <div id="slots">
+    <label><span>Before</span><input type="file" id="old" accept=".json,application/json"><b id="old-name">Choose or drop file</b></label>
+    <button id="swap" aria-label="Swap files" title="Swap files"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg></button>
+    <label><span>After</span><input type="file" id="new" accept=".json,application/json"><b id="new-name">Choose or drop file</b></label>
+  </div>
+  <p role="alert" id="error"></p>
+  <button id="run" disabled>Compare files</button>
+</dialog>
+<noscript>Enable JavaScript to explore this offline report.</noscript>
+<script id="seed" type="application/json">{{DATA}}</script>
+<script>{{CODE}}</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { compare, fails, markdown, text } from '../src/index.js';
+import { clean } from '../src/format.js';
+import { demo, fromGit, readLock } from '../src/input.js';
+
+const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const help = `Locktrail ${version} — explain npm lockfile changes
+
+Usage
+  locktrail [--base REF] [package-lock.json]  Compare a Git commit with the working file
+  locktrail BEFORE.json AFTER.json            Compare two local files
+  locktrail --demo                            Use the included example
+
+Options
+  -b, --base REF        Base commit or branch (default HEAD)
+  -f, --format FORMAT   text (default), markdown, json or html
+      --limit N         Cap displayed text or Markdown rows
+      --fail-on RULES   Comma-separated: any, added, script, source, major
+  -v, --version         Show the installed version
+  -h, --help            Show this help
+
+Exit status  0 success, 1 policy matched, 2 input or usage error
+`;
+
+async function run() {
+  const { values, positionals: paths } = parseArgs({
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
+      demo: { type: 'boolean' },
+      base: { type: 'string', short: 'b' },
+      format: { type: 'string', short: 'f', default: 'text' },
+      limit: { type: 'string' },
+      'fail-on': { type: 'string' },
+    },
+    allowPositionals: true,
+  });
+  if (values.help) return process.stdout.write(help);
+  if (values.version) return console.log(version);
+  if (paths.length > 2 || (paths.length === 2 && values.base !== undefined) ||
+      (values.demo && (paths.length || values.base !== undefined))) {
+    throw new Error('Choose Git mode, two files, or --demo. See --help.');
+  }
+  const format = values.format;
+  if (!['text', 'markdown', 'json', 'html'].includes(format)) {
+    throw new Error('Expected --format text, markdown, json or html.');
+  }
+  const limit = values.limit === undefined ? Infinity : Number(values.limit);
+  if (values.limit !== undefined && (!['text', 'markdown'].includes(format) ||
+      !Number.isSafeInteger(limit) || limit < 1)) {
+    throw new Error('--limit requires a positive integer and text or markdown output.');
+  }
+  const rules = values['fail-on']?.split(',').map(s => s.trim()) ?? [];
+  const locks = values.demo ? demo()
+    : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
+    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json');
+  const report = compare(...locks);
+  const failed = fails(report, rules);
+  let output;
+  if (format === 'json') output = JSON.stringify(report, null, 2) + '\n';
+  else if (format === 'html') {
+    const { html } = await import('../src/html.js');
+    output = html(report, { sample: Boolean(values.demo) });
+  } else output = (format === 'markdown' ? markdown : text)(report, limit);
+  process.stdout.write(output);
+  if (failed) process.exitCode = 1;
+}
+
+process.stdout.on('error', error => {
+  if (error.code !== 'EPIPE') throw error;
+});
+run().catch(error => {
+  console.error('locktrail: ' + clean(error.message));
+  process.exitCode = 2;
+});

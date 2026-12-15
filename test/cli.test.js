@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { Script } from 'node:vm';
+import { compare } from '../src/index.js';
+import { html } from '../src/html.js';
+import { demo } from '../src/input.js';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const cli = join(root, 'bin/locktrail.js');
+function invoke(args, cwd = root) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+}
+
+function temp(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'locktrail test '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function repo(t) {
+  const dir = temp(t);
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  git('init', '-q');
+  const sub = join(dir, 'app folder');
+  mkdirSync(sub);
+  const path = join(sub, 'package-lock.json');
+  const [before, after] = demo();
+  writeFileSync(path, JSON.stringify(before));
+  git('add', '.');
+  git('-c', 'user.name=Local Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline');
+  writeFileSync(path, JSON.stringify(after));
+  return { dir, sub };
+}
+
+test('two-file and demo output agree, with predictable exit status', () => {
+  const files = invoke(['examples/before.json', 'examples/after.json', '-f', 'json']);
+  const sample = invoke(['--demo', '-f', 'json', '--fail-on', 'script']);
+  assert.equal(files.status, 0, files.stderr);
+  assert.equal(sample.status, 1, sample.stderr);
+  assert.equal(sample.stdout, files.stdout);
+  assert.deepEqual(JSON.parse(files.stdout), compare(...demo()));
+});
+
+test('limiting the output never suppresses a policy hit', () => {
+  const r = invoke(['--demo', '-f', 'markdown', '--limit', '1', '--fail-on', 'major']);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /Showing 1 of 10/);
+  assert.doesNotMatch(r.stdout, /Major change/);
+});
+
+test('bad options and invalid JSON exit 2 without echoing file fragments', t => {
+  const dir = temp(t);
+  writeFileSync(join(dir, 'a'), '{"sensitive":');
+  for (const options of [['a', 'a'], ['--demo', '--base', 'main'], ['--demo', '--fail-on', 'bad'],
+    ['--limit', '0'], ['--demo', '--format', 'web'], ['--demo', '-f', 'json', '--limit', '2']]) {
+    const r = invoke(options, dir);
+    assert.equal(r.status, 2);
+    assert.doesNotMatch(r.stderr, /sensitive/);
+    assert.equal(r.stdout, '');
+  }
+});
+
+test('working tree mode reads the current subdirectory and explicit Git refs', t => {
+  const { dir, sub } = repo(t);
+  const local = invoke([], sub);
+  assert.equal(local.status, 0, local.stderr);
+  assert.equal(local.stdout, invoke(['--base', 'HEAD', 'app folder/package-lock.json'], dir).stdout);
+  assert.match(local.stdout, /4 added/);
+  assert.equal(invoke(['--base', 'missing'], sub).status, 2);
+  assert.equal(invoke(['../outside.json'], dir).status, 2);
+});
+
+test('Git mode rejects a lockfile symlink pointing outside the checkout', { skip: process.platform === 'win32' }, t => {
+  const { sub } = repo(t);
+  const path = join(sub, 'package-lock.json');
+  rmSync(path);
+  symlinkSync(join(root, 'package-lock.json'), path);
+  const r = invoke([], sub);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /outside/);
+});
+
+test('composite action writes a summary even on policy failure', { skip: process.platform === 'win32' }, t => {
+  const { dir } = repo(t);
+  const summary = join(dir, 'review.md');
+  const run = rules => spawnSync('bash', [join(root, 'scripts/summary.sh')], {
+    cwd: dir, encoding: 'utf8', env: {
+      ...process.env, GITHUB_ACTION_PATH: root, GITHUB_STEP_SUMMARY: summary,
+      LOCKTRAIL_FILE: 'app folder/package-lock.json', LOCKTRAIL_BASE: 'HEAD',
+      LOCKTRAIL_LIMIT: '2', LOCKTRAIL_RULES: rules,
+    },
+  });
+  assert.equal(run('source').status, 0);
+  const result = run('script,major');
+  assert.equal(result.status, 1, result.stderr);
+  const body = readFileSync(summary, 'utf8');
+  assert.equal(body.match(/## Locktrail/g).length, 2);
+  assert.match(body, /New install script/);
+  assert.match(body, /Showing 2 of 10/);
+});
+
+test('offline HTML contains a parseable viewer, a valid script hash and inert report data', () => {
+  const report = compare(...demo());
+  report.after.name = '</script><p>example</p><script>';
+  const page = html(report);
+  const data = page.match(/type="application\/json">([\s\S]*?)<\/script>/)[1];
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.equal(JSON.parse(data).report.after.name, report.after.name);
+  assert.equal(data.includes('<'), false);
+  assert.doesNotThrow(() => new Script(script));
+  const hash = createHash('sha256').update(script).digest('base64');
+  assert.ok(page.includes(`script-src 'sha256-${hash}'`));
+  assert.doesNotMatch(page, /<script src=|<link rel=|fetch\(/);
+});

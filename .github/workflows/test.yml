@@ -1,0 +1,30 @@
+name: Test Locktrail
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm test
+      - run: npm run build
+      - run: git diff --exit-code -- locktrail.html
+      - name: Try the CLI
+        run: node bin/locktrail.js --demo --format markdown >> "$GITHUB_STEP_SUMMARY"

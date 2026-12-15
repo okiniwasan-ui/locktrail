@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SdlLbsTD+RAYZ+CDgu7+QS6bPJZCXzwx5Ix//QheY4Y='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locktrail · Dependency review</title>
+<style>:root {
+  --bg: #f4f6f3; --ink: #17251f; --muted: #607169; --line: #dde4df;
+  --accent: #c0f581; --green: #246946; --gold: #905306;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font: 15px/1.45 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  color: var(--ink); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, button, input { margin: 0; }
+[hidden], .symbols { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button, .finder, select {
+  font-size: 14px; font-weight: 550; border: 1px solid #cfd8d1; border-radius: 8px;
+  background: white; min-height: 39px; padding: 8px 13px; display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer;
+}
+button:hover { background: #f0f4ef; border-color: #a7b4a9; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible, .finder:focus-within, #slots label:focus-within { outline: 3px solid #42985c; outline-offset: 2px; }
+.icon { flex: none; width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.actions, .brand, .bar, .offline, .heading, .project, .diagram-title, footer, .result-foot, .dialog-head { display: flex; align-items: center; }
+.wrap { max-width: 1248px; width: 92%; margin: auto; }
+header { background: var(--ink); color: white; }
+.bar { justify-content: space-between; min-height: 74px; }
+.brand { font-weight: 700; font-size: 24px; letter-spacing: -.95px; }
+.brand svg { margin-right: 10px; }
+.actions > * + * { margin-left: 9px; }
+.actions .icon, .offline .icon, #flagged .icon { margin-right: 8px; }
+.offline { margin-right: 14px; color: #d3e2d7; font-size: 13px; }
+.offline .icon { width: 15px; }
+.primary { background: var(--accent); color: var(--ink); border-color: transparent; font-weight: 650; }
+.primary:hover { background: #d2fca0; border-color: transparent; }
+#restore { color: white; border-color: #66716d; background: transparent; }
+#restore:hover { background: #33483f; }
+.heading { align-items: flex-end; justify-content: space-between; margin: 34px 0 24px; }
+.heading > div:first-child { min-width: 0; }
+.heading .actions { flex: none; padding-bottom: 2px; }
+h1 { font-size: clamp(28px, 3vw, 38px); line-height: 1.18; letter-spacing: -1.35px; margin-top: 7px; }
+.project { color: #41554a; font: 13px var(--mono); margin-right: 15px; }
+#project { overflow-wrap: anywhere; }
+#sample { font: 600 11px/1.2 Arial, sans-serif; text-transform: uppercase; color: #52605b; background: #e1e7e1; letter-spacing: .75px; border-radius: 4px; margin-left: 12px; padding: 4px 7px; }
+.board { display: grid; grid-template-columns: minmax(0, 1.54fr) minmax(355px, 1fr); gap: 22px; align-items: start; }
+.panel { background: white; border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 2px 4px #1a311b05; overflow: hidden; min-width: 0; }
+.tools { display: flex; padding: 20px 20px 8px; }
+.finder { flex: 1; min-width: 0; cursor: text; padding: 7px 10px; color: var(--muted); font-weight: 400; }
+.finder input { background: transparent; border: 0; outline: 0; padding: 0 8px; width: 100%; min-width: 0; color: var(--ink); }
+.finder input::placeholder { color: #687970; }
+kbd { font: 12px/1 var(--mono); border: 1px solid var(--line); padding: 4px 6px; border-radius: 4px; }
+#flagged { margin-left: 10px; color: var(--gold); border-color: #eedbb3; background: #fffaf0; }
+#flagged:hover, #flagged[aria-pressed="true"] { border-color: #cc8c34; background: #ffecbd; }
+#flagged .icon, .flag .icon, .note .icon { width: 15px; fill: currentColor; stroke-width: 1.6; }
+#filters { padding: 0 14px; display: flex; flex-wrap: wrap; }
+#filters button { position: relative; border-radius: 0; padding: 11px 9px 13px; background: transparent; color: var(--muted); font-size: 14px; border: 0; }
+#filters button:hover { color: var(--ink); }
+#filters span { margin-left: 7px; border-radius: 6px; min-width: 21px; font-size: 12px; line-height: 20px; background: #eff2ef; padding: 0 5px; }
+#filters [aria-pressed="true"] { color: var(--ink); font-weight: 650; }
+#filters [aria-pressed="true"] span { background: var(--ink); color: white; }
+#filters [aria-pressed="true"]::after { content: ''; position: absolute; bottom: 0; left: 7px; right: 7px; height: 3px; background: var(--green); }
+.columns, .row { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) 94px; align-items: center; column-gap: 10px; padding: 0 22px; }
+.columns { background: #f8faf8; text-transform: uppercase; font-size: 11px; font-weight: 650; letter-spacing: 1.1px; color: var(--muted); border: solid var(--line); border-width: 1px 0; height: 38px; }
+#list { max-height: 558px; overflow: auto; }
+.row { font-weight: 400; border-radius: 0; background: transparent; border: 0; text-align: left; min-height: 53px; width: 100%; }
+.row + .row { border-top: 1px solid #e9eeea; }
+.row:hover { background: #f6f9f5; }
+.row:focus-visible { outline-offset: -3px; }
+.row[aria-pressed="true"] { background: #edf8e6; box-shadow: inset 4px 0 0 #478344; }
+.pkg { min-width: 0; display: flex; align-items: center; }
+.pkg strong, .versions { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.pkg strong { font-size: 14px; font-weight: 620; }
+.versions { font: 13px/1.45 var(--mono); color: #516458; }
+.flag { color: #b77718; display: flex; align-items: center; margin-left: 7px; }
+.flag .icon { width: 14px; height: 14px; }
+.status { justify-self: start; display: flex; align-items: center; padding: 3px 8px; border-radius: 6px; text-transform: capitalize; font-size: 12px; font-weight: 600; }
+.status b { margin-right: 5px; font-size: 14px; font-weight: 500; line-height: 1; }
+.added { background: #ddf6e8; color: #176141; }
+.updated { background: #e7efff; color: #305687; }
+.removed { background: #fde9e7; color: #973831; }
+.metadata, .moved { background: #f2ecff; color: #664795; }
+.empty { color: var(--muted); padding: 60px 15px; text-align: center; }
+.empty button { display: block; margin: 12px auto 0; }
+.result-foot { border-top: 1px solid var(--line); padding: 13px 22px; font-size: 13px; color: var(--muted); justify-content: space-between; }
+#more { min-height: 0; padding: 4px 8px; font-size: 12px; }
+#inspector { padding: 23px; scroll-margin: 12px; }
+h2 { color: var(--ink); font-size: 21px; line-height: 1.3; letter-spacing: -.5px; display: flex; align-items: center; overflow-wrap: anywhere; }
+h2 .icon { width: 24px; height: 24px; margin-right: 9px; }
+.sub { font: 13px/1.6 var(--mono); color: var(--muted); margin-top: 6px; overflow-wrap: anywhere; }
+.note { margin-top: 16px; background: #fff8e9; border: 1px solid #f1dfb4; border-radius: 9px; padding: 12px 14px; font-size: 13px; color: #694714; }
+.note strong { display: flex; align-items: center; margin-bottom: 3px; color: #7b4804; font-size: 14px; }
+.note svg { margin-right: 7px; }
+.switch { display: flex; margin-top: 14px; padding: 3px; border-radius: 8px; background: #f0f3f1; }
+.switch button { flex: 1; min-height: 30px; padding: 4px; font-size: 13px; border-color: transparent; border-radius: 6px; background: transparent; color: var(--muted); }
+.switch [aria-pressed="true"] { color: var(--ink); background: white; box-shadow: 0 1px 3px #1739211a; }
+.diagram-title { margin: 22px 0 12px; justify-content: space-between; }
+h3 { font-size: 15px; font-weight: 650; }
+.diagram-title span, .diagram small { font-size: 12px; color: var(--muted); }
+.diagram { text-align: center; border: 1px solid var(--line); background: radial-gradient(#dce5dd 1px, transparent 1px) center / 14px 14px #f7f9f6; border-radius: 10px; padding: 24px 13px; }
+.tier { display: grid; grid-template-columns: minmax(0, 1fr); position: relative; justify-items: center; }
+.tier + .tier { margin-top: 36px; }
+.fork { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fork .node { width: 93%; max-width: 180px; }
+.node { background: white; border: 1px solid #b6c4bb; box-shadow: 0 2px 2px #17251f08; padding: 10px 8px; border-radius: 9px; width: 65%; max-width: 204px; overflow-wrap: anywhere; }
+.node strong { font-size: 14px; display: block; font-weight: 650; }
+.node span { display: block; font: 12px/1.5 var(--mono); color: #53675c; }
+.target .node { background: var(--ink); border-color: var(--ink); color: white; }
+.target .node span { color: var(--accent); }
+.tier:not(.target)::after { content: ''; width: 2px; height: 36px; background: #768e7f; position: absolute; bottom: -36px; left: calc(50% - 1px); }
+.tier + .tier::before { content: ''; width: 6px; height: 6px; transform: rotate(45deg); border: solid #768e7f; border-width: 0 2px 2px 0; position: absolute; left: calc(50% - 4px); top: -10px; }
+.fork::before { content: ''; width: 50%; height: 15px; border: 2px solid #768e7f; border-width: 0 2px 2px; position: absolute; left: calc(25% - 2px); bottom: -17px; border-radius: 0 0 10px 10px; }
+.tier.fork::after { height: 20px; }
+.choose { display: block; margin: 0 auto 18px; max-width: 100%; font-size: 13px; }
+.untraced { background: white; padding: 8px; color: var(--muted); }
+.details { font-size: 13px; overflow-wrap: anywhere; }
+.details span { display: block; color: var(--muted); margin: 17px 0 4px; font-weight: 500; }
+code { font-family: var(--mono); }
+footer { padding: 20px 0 30px; font-size: 12px; justify-content: space-between; color: var(--muted); }
+dialog { background: white; color: var(--ink); width: min(94%, 580px); border: 0; border-radius: 16px; padding: 25px; box-shadow: 0 16px 90px #13291a55; }
+dialog::backdrop { background: #0d211b80; }
+.dialog-head { justify-content: space-between; }
+#close { border: 0; padding: 4px; min-height: 0; }
+dialog p { margin-top: 10px; color: var(--muted); font-size: 14px; }
+#slots { margin: 21px 0 16px; display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; }
+#slots label { position: relative; display: block; text-align: center; border: 1px dashed #94a299; padding: 24px 8px; border-radius: 9px; cursor: pointer; }
+#slots input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; }
+#slots label:hover, #slots label.hover, #slots label.filled { background: #f3fbe9; border-color: var(--green); }
+#slots label span { font-weight: 600; }
+#slots b { display: block; margin-top: 5px; overflow-wrap: anywhere; color: var(--green); font-size: 13px; font-weight: 450; }
+#swap { padding: 9px; }
+#error { color: #942920; }
+#run { margin-top: 10px; width: 100%; background: var(--ink); color: white; }
+@media (max-width: 1050px) {
+  .wrap { width: 95%; }
+  .board { gap: 14px; }
+  #inspector { padding: 17px; }
+  .columns, .row { padding: 0 14px; grid-template-columns: minmax(0, 1fr) minmax(0, .97fr) 86px; }
+  .tools { padding: 15px 13px 7px; }
+  #filters { padding: 0 6px; }
+  #filters button { padding-left: 7px; padding-right: 7px; }
+  .versions { font-size: 12px; }
+}
+@media (max-width: 820px) {
+  .wrap { width: 92%; }
+  .board { grid-template-columns: 100%; }
+  .heading { margin: 23px 0 17px; }
+  #list { max-height: 315px; }
+  .offline { display: none; }
+  .diagram { padding: 20px 7%; }
+  .row { min-height: 47px; }
+  .bar { min-height: 64px; }
+  .actions button { padding: 7px 10px; }
+}
+@media (max-width: 620px) {
+  .brand { font-size: 21px; }
+  .brand svg { width: 29px; margin-right: 6px; }
+  .heading { display: block; }
+  .heading .actions { margin-top: 15px; }
+  .actions button { font-size: 13px; min-height: 36px; }
+  .actions .icon { margin-right: 5px; }
+  .tools { padding: 12px 10px 6px; }
+  #flagged { font-size: 13px; padding: 5px 8px; margin-left: 7px; }
+  .finder { padding: 6px; font-size: 13px; }
+  .finder input { padding: 0 5px; }
+  kbd { display: none; }
+  #filters button { font-size: 12px; padding: 10px 5px; }
+  #filters span { font-size: 11px; margin-left: 3px; min-width: 17px; padding: 0 4px; }
+  .columns, .row { padding: 0 12px; column-gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, .94fr) 68px; }
+  .columns { font-size: 10px; height: 31px; }
+  .pkg strong, .node strong { font-size: 13px; }
+  .status { font-size: 11px; padding: 4px 6px; }
+  .status b { display: none; }
+  .versions { white-space: normal; font-size: 11px; overflow-wrap: anywhere; }
+  .diagram { padding: 18px 7px; }
+  footer { flex-direction: column; }
+  .result-foot { padding: 10px 12px; font-size: 12px; }
+  #slots { grid-template-columns: 1fr; justify-items: center; }
+  #slots label { width: 100%; padding: 15px; }
+  #swap { transform: rotate(90deg); }
+  #restore { border-color: transparent; max-width: 65px; font-size: 11px; line-height: 1.2; padding: 2px; }
+}
+@media (max-width: 380px) {
+  .brand { font-size: 18px; }
+  .brand svg { width: 25px; }
+  .actions > * + * { margin-left: 4px; }
+  .actions .icon { display: none; }
+  #filters span { background: none; min-width: 12px; }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="compare-icon" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4 4-4-4 4-4"/></symbol>
+  <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="down-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="flag-icon" viewBox="0 0 24 24"><path d="M5 21V4c4-4 10 4 14 0v11c-4 4-10-4-14 0"/></symbol>
+  <symbol id="box-icon" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5m-9 5L3 7m4-2 10 5"/></symbol>
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36">
+        <rect width="36" height="36" rx="10" fill="#c0f581"/>
+        <g fill="none" stroke="#17251f" stroke-width="2.5"><path d="M12 12v13m0-5c0-6 12-2 12-9"/>
+        <circle cx="12" cy="10" r="2.6" fill="#17251f"/><circle cx="24" cy="10" r="2.6" fill="#17251f"/><circle cx="12" cy="26" r="2.6" fill="#17251f"/></g>
+      </svg>Locktrail
+    </div>
+    <div class="actions">
+      <span class="offline"><svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>Runs locally</span>
+      <button id="restore" hidden>Reset report</button>
+      <button class="primary" id="open"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg>Compare files</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <div>
+      <div class="project"><span id="project"></span><span id="sample">Example</span></div>
+      <h1>Dependency changes</h1>
+    </div>
+    <div class="actions">
+      <button id="copy"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>Copy Markdown</span></button>
+      <button id="json"><svg class="icon" aria-hidden="true"><use href="#down-icon"/></svg>JSON</button>
+    </div>
+  </div>
+  <div class="board">
+    <section class="results panel" aria-label="Changes">
+      <div class="tools">
+        <div class="finder"><svg class="icon" aria-hidden="true"><use href="#search-icon"/></svg>
+          <input type="search" id="query" placeholder="Find a package or dependency path" aria-label="Find a package or dependency path">
+          <kbd>/</kbd>
+        </div>
+        <button id="flagged" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#flag-icon"/></svg><span></span></button>
+      </div>
+      <div id="filters" role="group" aria-label="Filter by change"></div>
+      <div class="columns"><span>Package</span><span>Version</span><span>Change</span></div>
+      <div id="list" aria-label="Changed packages"></div>
+      <div class="result-foot"><span id="count" aria-live="polite"></span><button id="more" hidden>Show more</button></div>
+    </section>
+    <section class="panel" id="inspector" aria-label="Dependency paths" aria-live="polite" tabindex="-1"></section>
+  </div>
+  <footer><span>Locktrail · npm lockfile v2 &amp; v3</span><span>Files stay on this device.</span></footer>
+</main>
+<dialog id="picker" aria-labelledby="pick-title">
+  <div class="dialog-head">
+    <h2 id="pick-title">Compare lockfiles</h2>
+    <button id="close" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#close-icon"/></svg></button>
+  </div>
+  <p>Pick two versions of <code>package-lock.json</code>. Each file can be up to 32 MiB.</p>
+  <div id="slots">
+    <label><span>Before</span><input type="file" id="old" accept=".json,application/json"><b id="old-name">Choose or drop file</b></label>
+    <button id="swap" aria-label="Swap files" title="Swap files"><svg class="icon" aria-hidden="true"><use href="#compare-icon"/></svg></button>
+    <label><span>After</span><input type="file" id="new" accept=".json,application/json"><b id="new-name">Choose or drop file</b></label>
+  </div>
+  <p role="alert" id="error"></p>
+  <button id="run" disabled>Compare files</button>
+</dialog>
+<noscript>Enable JavaScript to explore this offline report.</noscript>
+<script id="seed" type="application/json">{"report":{"schemaVersion":1,"before":{"name":"paperplane","version":"1.7.0","count":8},"after":{"name":"paperplane","version":"1.8.0","count":10},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":2},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null},{"name":"mock-clock","type":"added","flags":[],"fields":[],"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null},{"name":"svg-paths","type":"added","flags":[],"fields":[],"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}},{"name":"test-pilot","type":"updated","flags":[],"fields":["version"],"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0}}]},"sample":true}</script>
+<script>(() => {
+'use strict';
+// Edges follow the installed tree, so a hoisted package can have several parents.
+// Lookups only touch the JSON index. They never read nodes from the filesystem.
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isInstalled = path => /(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+$/.test(path);
+const installName = path => path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+
+function normalizeTarget(path) {
+  const parts = [];
+  for (const segment of path.split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..' && parts.length && parts[parts.length - 1] !== '..') parts.pop();
+    else parts.push(segment);
+  }
+  return parts.join('/');
+}
+
+function lookup(nodes, from, name) {
+  // Resolve from a package's real location, ascending as Node does.
+  let dir = from;
+  while (true) {
+    if (dir !== 'node_modules' && !dir.endsWith('/node_modules')) {
+      const key = (dir ? dir + '/' : '') + 'node_modules/' + name;
+      if (nodes.has(key)) return nodes.get(key);
+    }
+    if (!dir || dir === '..') return undefined;
+    dir = dir.slice(0, Math.max(0, dir.lastIndexOf('/')));
+  }
+}
+
+function declarations(info, includeDev) {
+  const types = [
+    ['peerDependencies', 'peer'],
+    ...(includeDev ? [['devDependencies', 'dev']] : []),
+    ['dependencies', 'runtime'],
+    ['optionalDependencies', 'optional'],
+  ];
+  const deps = new Map();
+  for (const [field, kind] of types) {
+    if (!Object.prototype.hasOwnProperty.call(info, field)) continue;
+    if (!record(info[field])) throw new Error(`Invalid ${field} map in lockfile.`);
+    for (const key of Object.keys(info[field])) deps.set(key, kind);
+  }
+  return deps;
+}
+
+function validate(lock) {
+  if (!record(lock) || ![2, 3].includes(lock.lockfileVersion) ||
+      !record(lock.packages) || !record(lock.packages[''])) {
+    throw new Error('Expected an npm lockfile v2 or v3 with a packages[""] root entry.');
+  }
+  for (const info of Object.values(lock.packages)) {
+    if (!record(info)) throw new Error('Invalid entry in lockfile packages.');
+    for (const key of ['version', 'name', 'resolved', 'integrity']) {
+      if (key in info && typeof info[key] !== 'string') {
+        throw new Error(`Invalid ${key} in lockfile package.`);
+      }
+    }
+    for (const key of ['dev', 'link', 'hasInstallScript']) {
+      if (key in info && typeof info[key] !== 'boolean') {
+        throw new Error(`Invalid ${key} flag in lockfile package.`);
+      }
+    }
+  }
+}
+
+// Match literal folders, single-star segments and globstars. A link to a
+// local file: dependency outside these patterns is not a workspace root.
+function workspaceMatch(patterns, path) {
+  const parts = path.split('/');
+  let include = false;
+  for (const pattern of patterns) {
+    if (typeof pattern !== 'string') continue;
+    const negative = pattern.startsWith('!');
+    const segments = normalizeTarget(negative ? pattern.slice(1) : pattern).split('/');
+    let positions = [0];
+    for (const word of segments) {
+      if (!positions.length) break;
+      if (word === '**') {
+        const start = positions[0];
+        positions = Array.from({ length: parts.length - start + 1 }, (_, i) => start + i);
+        continue;
+      }
+      const star = word.indexOf('*');
+      positions = positions.filter(i => {
+        if (i >= parts.length) return false;
+        if (star === -1) return parts[i] === word;
+        return parts[i].length >= word.length - 1 && parts[i].startsWith(word.slice(0, star)) &&
+          parts[i].endsWith(word.slice(star + 1));
+      }).map(i => i + 1);
+    }
+    if (positions.includes(parts.length)) include = !negative;
+  }
+  return include;
+}
+
+function graph(lock) {
+  validate(lock);
+  const root = lock.packages[''];
+  const nodes = new Map();
+  const installed = new Map();
+  const entries = Object.entries(lock.packages).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+
+  const workspaces = Array.isArray(root.workspaces) ? root.workspaces : root.workspaces?.packages;
+  for (const [path, info] of entries) {
+    if (!path || info.link) continue;
+    const pkg = isInstalled(path);
+    const name = pkg ? installName(path) : info.name || path;
+    const node = { path, name, info, parents: [], starts: [], local: !pkg };
+    nodes.set(path, node);
+    if (pkg) installed.set(path, node);
+  }
+
+  for (const [path, info] of entries) {
+    if (!info.link || !info.resolved) continue;
+    const target = nodes.get(normalizeTarget(info.resolved));
+    if (!target) continue;
+    nodes.set(path, target);
+    if (Array.isArray(workspaces) && target.local && !target.path.startsWith('../') &&
+        workspaceMatch(workspaces, target.path) &&
+        path === 'node_modules/' + installName(path)) {
+      target.starts.push({ name: installName(path), kind: 'workspace' });
+    }
+  }
+
+  function connect(parent, info) {
+    for (const [name, kind] of declarations(info, !parent || parent.local)) {
+      const child = lookup(nodes, parent?.path || '', name);
+      if (!child || child === parent) continue;
+      if (parent) child.parents.push({ parent, kind, name });
+      else {
+        const existing = child.starts.findIndex(start => start.name === name);
+        if (existing !== -1) child.starts.splice(existing, 1);
+        child.starts.push({ name, kind });
+      }
+    }
+  }
+  connect(null, root);
+  for (const node of new Set(nodes.values())) connect(node, node.info);
+
+  const name = root.name || (typeof lock.name === 'string' && lock.name) || 'project';
+  return { installed, project: { name, version: root.version ?? null, count: installed.size } };
+}
+
+// One reverse breadth-first search finds a shortest trail for each direct
+// dependency. Storing the next hop avoids copying every possible route in a
+// diamond or walking cycles forever. Break ties by sorted installation path.
+function trace(target) {
+  const queue = [target];
+  const next = new Map([[target, null]]);
+  const trails = [];
+  let omitted = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const node = queue[i];
+    for (const start of node.starts) {
+      if (trails.length >= 12) {
+        omitted++;
+        continue;
+      }
+      const steps = [];
+      let edge = { child: node, ...start };
+      while (edge && steps.length < 64) {
+        steps.push({
+          name: edge.name, path: edge.child.path,
+          version: edge.child.info.version ?? null,
+          kind: edge.kind,
+        });
+        edge = next.get(edge.child);
+      }
+      if (edge) omitted++;
+      else trails.push(steps);
+    }
+    for (const { parent, kind, name } of node.parents) {
+      if (next.has(parent)) continue;
+      next.set(parent, { child: node, kind, name });
+      queue.push(parent);
+    }
+  }
+  return { trails, omitted };
+}
+
+
+
+function snapshot(node) {
+  if (!node) return null;
+  return {
+    path: node.path,
+    name: node.name,
+    package: node.info.name || node.name,
+    version: node.info.version ?? null,
+    dev: node.info.dev === true,
+    script: node.info.hasInstallScript === true,
+    direct: node.starts.length !== 0,
+    ...trace(node),
+  };
+}
+
+function identity(node) {
+  return JSON.stringify([node.name, node.info.name || node.name, node.info.version ?? null]);
+}
+
+function uniqueUnmatched(from, to) {
+  const groups = new Map();
+  for (const [path, node] of from) {
+    if (to.has(path)) continue;
+    const key = identity(node);
+    groups.set(key, groups.has(key) ? null : node);
+  }
+  return groups;
+}
+
+// First compare occupied slots. Only pair a relocation when both sides
+// have exactly one unmatched copy of the same install name, target and version.
+function* pairs(before, after) {
+  const missing = uniqueUnmatched(before, after);
+  const fresh = uniqueUnmatched(after, before);
+  const moved = new Set();
+  for (const [path, node] of before) {
+    let other = after.get(path);
+    if (!other && missing.get(identity(node)) === node) {
+      other = fresh.get(identity(node));
+      if (other) moved.add(other);
+    }
+    yield [node, other];
+  }
+  for (const [path, node] of after) {
+    if (!before.has(path) && !moved.has(node)) yield [null, node];
+  }
+}
+
+function major(version) {
+  return /^v?(\d+)\.\d+\.\d+(?:[-+].*)?$/.exec(version ?? '')?.[1];
+}
+
+function describe(before, after) {
+  const a = before?.info;
+  const b = after?.info;
+  const flags = [];
+  const fields = [];
+  let type;
+  if (b?.hasInstallScript && !a?.hasInstallScript) flags.push('script');
+  if (!before) type = 'added';
+  else if (!after) type = 'removed';
+  else {
+    const samePackage = (a.name || before.name) === (b.name || after.name);
+    if (!samePackage) fields.push('package');
+    if (a.version !== b.version) {
+      fields.push('version');
+      const from = major(a.version);
+      const to = major(b.version);
+      if (samePackage && from && to && from !== to) flags.push('major');
+    } else if (samePackage && (a.resolved !== b.resolved || a.integrity !== b.integrity)) {
+      flags.push('source');
+      if (a.resolved !== b.resolved) fields.push('resolved');
+      if (a.integrity !== b.integrity) fields.push('integrity');
+    }
+    if (Boolean(a.dev) !== Boolean(b.dev)) fields.push('dev');
+    if (Boolean(a.hasInstallScript) !== Boolean(b.hasInstallScript)) fields.push('hasInstallScript');
+    if (Boolean(before.starts.length) !== Boolean(after.starts.length)) fields.push('direct');
+    if (before.path !== after.path) fields.push('path');
+    if (!fields.length) return null;
+    type = fields.includes('path') ? 'moved'
+      : fields.includes('version') || !samePackage ? 'updated' : 'metadata';
+  }
+  return {
+    name: (after || before).name, type, flags, fields,
+    before: snapshot(before), after: snapshot(after),
+  };
+}
+
+function priority(change) {
+  if (change.flags.includes('script')) return 0;
+  if (change.flags.includes('source')) return 1;
+  if (change.flags.includes('major')) return 2;
+  return 3;
+}
+const compareStrings = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+function compare(beforeLock, afterLock) {
+  const before = graph(beforeLock);
+  const after = graph(afterLock);
+  const changes = [];
+  const totals = { added: 0, updated: 0, removed: 0, moved: 0, metadata: 0, flagged: 0 };
+  for (const [a, b] of pairs(before.installed, after.installed)) {
+    const change = describe(a, b);
+    if (!change) continue;
+    changes.push(change);
+    totals[change.type]++;
+    if (change.flags.length) totals.flagged++;
+  }
+  changes.sort((a, b) => priority(a) - priority(b) || compareStrings(a.name, b.name) ||
+    compareStrings((a.after || a.before).path, (b.after || b.before).path));
+  return { schemaVersion: 1, before: before.project, after: after.project, totals, changes };
+}
+
+const policies = ['any', 'added', 'major', 'script', 'source'];
+
+function fails(report, rules) {
+  for (const rule of rules) {
+    if (!policies.includes(rule)) throw new Error(`Unknown --fail-on rule: ${rule}`);
+  }
+  return report.changes.some(c =>
+    rules.some(rule => rule === 'any' || rule === c.type || c.flags.includes(rule)));
+}
+
+// A control character in an untrusted package name should never become a
+// terminal escape, a line break in a CI summary, or a direction override.
+function clean(value) {
+  return String(value).replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, '�');
+}
+
+const labels = {
+  major: 'Major change', script: 'New install script', source: 'Source changed',
+};
+const fieldLabels = {
+  direct: 'Direct dependency status', dev: 'Dev-only status', path: 'Install path',
+  resolved: 'Resolved location', integrity: 'Integrity hash', package: 'Alias target',
+  hasInstallScript: 'Install script', version: 'Version',
+};
+
+function notes(change) {
+  const result = change.flags.map(flag => labels[flag]);
+  if (change.fields.includes('direct')) result.push(change.after.direct ? 'Now direct' : 'Now transitive');
+  if (change.fields.includes('dev')) result.push(change.after.dev ? 'Now dev-only' : 'No longer dev-only');
+  if (change.before?.script && change.after && !change.after.script) result.push('Script removed');
+  if (change.fields.includes('package')) result.push('Alias target changed');
+  return result;
+}
+
+function versionText(side) {
+  if (!side) return '–';
+  const prefix = side.name === side.package ? '' : side.package + '@';
+  return clean(prefix + (side.version ?? '?'));
+}
+
+function versions(change) {
+  const left = versionText(change.before);
+  const right = versionText(change.after);
+  return left === right ? left : left + ' → ' + right;
+}
+
+function trailsText(side) {
+  const rows = side.trails.map(steps => steps.map(({ name, kind }) =>
+    clean(name) + (kind === 'runtime' ? '' : ` [${kind}]`)).join(' → '));
+  if (side.omitted) rows.push(`${side.omitted} more route(s) omitted`);
+  if (!rows.length) rows.push('No root route found');
+  return rows;
+}
+
+function summary(report) {
+  const t = report.totals;
+  return `${t.added} added · ${t.updated} updated · ${t.removed} removed · ${t.moved} moved · ${t.metadata} metadata · ${t.flagged} flagged`;
+}
+
+function moreLines(report, limit) {
+  return limit < report.changes.length
+    ? [`Showing ${limit} of ${report.changes.length} changes. Totals include all changes.`] : [];
+}
+
+function text(report, limit = Infinity) {
+  const lines = [
+    `Locktrail  ${clean(report.before.name)} → ${clean(report.after.name)}`,
+    summary(report),
+  ];
+  if (!report.changes.length) lines.push('', 'No dependency changes detected.');
+  for (const c of report.changes.slice(0, limit)) {
+    const why = notes(c);
+    lines.push('', `${c.type.toUpperCase().padEnd(8)}  ${clean(c.name)}  ${versions(c)}` +
+      (why.length ? '  • ' + why.join(', ') : ''));
+    const side = c.after || c.before;
+    for (const row of trailsText(side)) lines.push('  ' + row);
+    if (c.type === 'moved') lines.push(`  ${clean(c.before.path)} → ${clean(c.after.path)}`);
+    else if (side.path !== 'node_modules/' + c.name) lines.push('  ' + clean(side.path));
+  }
+  return lines.concat(moreLines(report, limit)).join('\n') + '\n';
+}
+
+// Inline code prevents package names from becoming @mentions, links or HTML.
+function inline(value) {
+  return '`' + clean(value).replace(/`/g, 'ˋ').replace(/\\/g, '＼').replace(/\|/g, '\\|') + '`';
+}
+
+function markdown(report, limit = Infinity) {
+  const lines = ['## Locktrail · dependency review', '', summary(report), ''];
+  if (!report.changes.length) return lines.join('\n') + '\nNo dependency changes detected.\n';
+  lines.push('| Change | Package | Version | Route from project | Review |', '|---|---|---|---|---|');
+  for (const c of report.changes.slice(0, limit)) {
+    const side = c.after || c.before;
+    let pkg = inline(c.name);
+    if (c.type === 'moved') pkg += '<br>' + inline(c.before.path) + ' → ' + inline(c.after.path);
+    else if (side.path !== 'node_modules/' + c.name) pkg += '<br>' + inline(side.path);
+    const routes = trailsText(side).map(inline).join('<br>');
+    lines.push(`| ${c.type} | ${pkg} | ${inline(versions(c))} | ${routes} | ${notes(c).join(', ') || '—'} |`);
+  }
+  lines.push('', 'Routes use the new lockfile, or the old one for removals.', ...moreLines(report, limit));
+  return lines.join('\n') + '\n';
+}
+
+
+
+
+const $ = selector => document.querySelector(selector);
+const seed = JSON.parse($('#seed').textContent);
+const icons = { added: '+', removed: '−', updated: '↻', moved: '↔', metadata: '•' };
+const pageSize = 100;
+let report;
+let selected;
+let category;
+let flagged;
+let visible;
+let filtered;
+let side;
+let route;
+let copyTimer;
+
+function el(tag, className, value) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (value !== undefined) item.textContent = clean(value);
+  return item;
+}
+
+function symbol(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#' + name + '-icon');
+  svg.append(use);
+  return svg;
+}
+
+function toggle(title, pressed, click) {
+  const button = el('button', '', title);
+  button.setAttribute('aria-pressed', String(pressed));
+  button.onclick = click;
+  return button;
+}
+
+function reset(next, original = false) {
+  report = next;
+  category = 'all';
+  flagged = false;
+  selected = null;
+  $('#query').value = '';
+  $('#sample').hidden = !original || !seed.sample;
+  $('#restore').hidden = original;
+  const project = p => p.name + (p.version ? ' @ ' + p.version : '');
+  $('#project').textContent = clean(project(report.before) + '  →  ' +
+    (report.before.name === report.after.name && report.after.version
+      ? report.after.version : project(report.after)));
+  $('#flagged span').textContent = `${report.totals.flagged} flagged`;
+  $('#filters').textContent = '';
+  for (const key of ['all', 'added', 'updated', 'removed', 'moved', 'metadata']) {
+    const count = key === 'all' ? report.changes.length : report.totals[key];
+    if (!count && (key === 'moved' || key === 'metadata')) continue;
+    const label = key[0].toUpperCase() + key.slice(1);
+    const button = toggle(label, key === category, () => {
+      category = key;
+      filter();
+    });
+    button.dataset.type = key;
+    button.append(el('span', '', count));
+    $('#filters').append(button);
+  }
+  filter();
+}
+
+function matches(c, query) {
+  if (!query) return true;
+  for (const entry of [c.before, c.after]) {
+    if (!entry) continue;
+    if ([entry.package, entry.path, entry.version].some(v => v && v.toLowerCase().includes(query))) return true;
+    if (entry.trails.some(steps => steps.some(s => s.name.toLowerCase().includes(query)))) return true;
+  }
+  return false;
+}
+
+function filter() {
+  const q = $('#query').value.trim().toLowerCase();
+  filtered = report.changes.filter(c => (category === 'all' || category === c.type)
+    && (!flagged || c.flags.length) && matches(c, q));
+  for (const btn of $('#filters').children) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.type === category));
+  }
+  $('#flagged').setAttribute('aria-pressed', String(flagged));
+  visible = pageSize;
+  if (!filtered.slice(0, visible).includes(selected)) selected = filtered[0];
+  side = selected?.after ? 'after' : 'before';
+  route = 0;
+  $('#list').scrollTop = 0;
+  listRows();
+  inspect();
+}
+
+function listRows() {
+  const list = $('#list');
+  list.textContent = '';
+  if (!filtered.length) {
+    const empty = el('div', 'empty', report.changes.length ? 'No packages match these filters.' : 'No dependency changes detected.');
+    if (report.changes.length) {
+      const clear = el('button', '', 'Clear filters');
+      clear.onclick = () => reset(report, $('#restore').hidden);
+      empty.append(clear);
+    }
+    list.append(empty);
+  }
+  for (const c of filtered.slice(0, visible)) {
+    const row = el('button', 'row');
+    row.setAttribute('aria-pressed', String(selected === c));
+    const name = el('span', 'pkg');
+    const title = el('strong', '', c.name);
+    title.title = clean((c.after || c.before).path);
+    name.append(title);
+    if (c.flags.length) {
+      const flag = el('span', 'flag');
+      flag.title = notes(c).join(', ');
+      flag.setAttribute('aria-label', flag.title);
+      flag.append(symbol('flag'));
+      name.append(flag);
+    }
+    const version = el('span', 'versions', c.before && c.after
+      ? versions(c) : (c.after || c.before).version ?? 'Unknown');
+    version.title = version.textContent;
+    const status = el('span', 'status ' + c.type);
+    status.append(el('b', '', icons[c.type]), el('span', '', c.type));
+    row.append(name, version, status);
+    row.onclick = () => {
+      selected = c;
+      side = c.after ? 'after' : 'before';
+      route = 0;
+      for (const sibling of list.children) sibling.setAttribute('aria-pressed', String(row === sibling));
+      inspect();
+      if (window.innerWidth <= 820) {
+        $('#inspector').focus({ preventScroll: true });
+        $('#inspector').scrollIntoView({ block: 'start' });
+      }
+    };
+    list.append(row);
+  }
+  $('#more').hidden = filtered.length <= visible;
+  const shown = Math.min(visible, filtered.length);
+  $('#count').textContent = `Showing ${shown} of ${filtered.length} changes`;
+}
+
+const explanations = {
+  script: 'npm reports an install hook for this package. Review the hook before installing.',
+  major: 'The major version changed. Check the migration notes for breaking changes.',
+  source: 'The resolved location or integrity hash changed at the same version.',
+};
+
+function tier(steps, last) {
+  const row = el('div', 'tier' + (steps.length === 2 ? ' fork' : '') + (last ? ' target' : ''));
+  for (const step of steps) {
+    const node = el('div', 'node');
+    node.title = clean(step.path);
+    const name = el('strong', '', step.name);
+    const info = [step.version || '?'];
+    if (step.kind !== 'runtime') info.push(step.kind);
+    node.append(name, el('span', '', info.join(' · ')));
+    row.append(node);
+  }
+  return row;
+}
+
+function diagram(entry) {
+  const { trails, omitted } = entry;
+  const box = el('div', 'diagram');
+  if (!trails.length) {
+    box.append(el('div', 'untraced', omitted ? 'Route exceeds the display limit.' : 'No route to the project root was found.'));
+    return box;
+  }
+  // Merge two roots only when every subsequent step is the same installed copy.
+  const [a, b] = trails;
+  const fork = trails.length === 2 && a.length > 1 && a.length === b.length &&
+    a.slice(1).every((s, i) => s.path === b[i + 1].path && s.kind === b[i + 1].kind);
+  if (!fork && trails.length > 1) {
+    const choose = el('select', 'choose');
+    choose.setAttribute('aria-label', 'Dependency route');
+    trails.forEach((steps, i) => choose.append(new Option(`${i + 1}. Via ${clean(steps[0].name)}`, String(i))));
+    choose.value = String(route);
+    choose.onchange = () => { route = Number(choose.value); inspect(); $('#inspector select')?.focus(); };
+    box.append(choose);
+  }
+  const steps = trails[route];
+  steps.forEach((s, i) => {
+    box.append(tier(fork && !i ? [a[0], b[0]] : [s], i === steps.length - 1));
+  });
+  if (omitted) box.append(el('small', '', `${omitted} more route(s) omitted`));
+  return box;
+}
+
+function inspect() {
+  const panel = $('#inspector');
+  panel.textContent = '';
+  if (!selected) {
+    panel.append(el('p', 'empty', 'Select a change to trace its dependencies.'));
+    return;
+  }
+  const c = selected;
+  const entry = c[side];
+  const head = el('div', 'detail-head');
+  const title = el('h2');
+  title.append(symbol('box'), el('span', '', c.name));
+  head.append(title);
+  const tags = [entry.direct ? 'Direct' : 'Transitive'];
+  if (entry.dev) tags.push('Dev only');
+  if (entry.package !== c.name) tags.push('Alias for ' + entry.package);
+  const detailVersion = c.before && c.after ? versions(c)
+    : (c.after ? 'Added ' : 'Removed ') + (entry.version || '?');
+  head.append(el('div', 'sub', tags.join(' · ') + ' · ' + detailVersion));
+  panel.append(head);
+  for (const flag of c.flags) {
+    const note = el('div', 'note');
+    const label = el('strong');
+    label.append(symbol('flag'), el('span', '', labels[flag]));
+    note.append(label, el('p', '', explanations[flag]));
+    panel.append(note);
+  }
+  if (c.after && c.before) {
+    const tabs = el('div', 'switch');
+    for (const name of ['before', 'after']) {
+      tabs.append(toggle(name === 'before' ? 'Before' : 'After', side === name, () => {
+        side = name;
+        route = 0;
+        inspect();
+        panel.querySelector('[aria-pressed="true"]').focus();
+      }));
+    }
+    panel.append(tabs);
+  }
+  const header = el('div', 'diagram-title');
+  const n = entry.trails.length + entry.omitted;
+  header.append(el('h3', '', 'Dependency paths'), el('span', '', `${n} route${n === 1 ? '' : 's'}`));
+  panel.append(header, diagram(entry));
+  const detail = el('div', 'details');
+  detail.append(el('span', '', 'Installed at'), el('code', '', entry.path));
+  if (c.fields.length) {
+    detail.append(el('span', '', 'Changed fields'), el('div', '', c.fields.map(f => fieldLabels[f]).join(', ')));
+  }
+  panel.append(detail);
+}
+
+function download(data, name, type) {
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([data], { type }));
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+$('#json').onclick = () => download(JSON.stringify(report, null, 2) + '\n', 'locktrail.json', 'application/json');
+$('#copy').onclick = async () => {
+  const md = markdown(report);
+  const label = $('#copy span');
+  try {
+    await navigator.clipboard.writeText(md);
+    label.textContent = 'Copied';
+  } catch {
+    download(md, 'locktrail.md', 'text/markdown');
+    label.textContent = 'Saved Markdown';
+  }
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { label.textContent = 'Copy Markdown'; }, 2200);
+};
+const small = window.matchMedia('(max-width: 620px)');
+function updateSearchHint() {
+  $('#query').placeholder = small.matches ? 'Search packages' : 'Find a package or dependency path';
+}
+small.addEventListener('change', updateSearchHint);
+updateSearchHint();
+$('#query').oninput = filter;
+$('#flagged').onclick = () => { flagged = !flagged; filter(); };
+$('#more').onclick = () => { visible += pageSize; listRows(); };
+$('#restore').onclick = () => reset(seed.report, true);
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !$('#picker').open &&
+      event.target !== $('#query')) {
+    event.preventDefault();
+    $('#query').focus();
+  }
+});
+
+const files = { old: null, new: null };
+const picker = $('#picker');
+function updateSlots() {
+  for (const id of ['old', 'new']) {
+    $('#' + id + '-name').textContent = clean(files[id]?.name || 'Choose or drop file');
+    $('#' + id).parentNode.classList.toggle('filled', Boolean(files[id]));
+  }
+  $('#error').textContent = '';
+  $('#run').disabled = !files.old || !files.new;
+}
+
+$('#open').onclick = () => {
+  files.old = files.new = null;
+  updateSlots();
+  picker.showModal();
+};
+$('#close').onclick = () => picker.close();
+$('#swap').onclick = () => {
+  [files.old, files.new] = [files.new, files.old];
+  updateSlots();
+};
+for (const id of ['old', 'new']) {
+  const input = $('#' + id);
+  const slot = input.parentNode;
+  input.onchange = () => {
+    if (input.files[0]) files[id] = input.files[0];
+    input.value = '';
+    updateSlots();
+  };
+  slot.ondragover = event => { event.preventDefault(); slot.classList.add('hover'); };
+  slot.ondragleave = () => slot.classList.remove('hover');
+  slot.ondrop = event => {
+    event.preventDefault();
+    slot.classList.remove('hover');
+    if (event.dataTransfer.files[0]) files[id] = event.dataTransfer.files[0];
+    updateSlots();
+  };
+}
+
+async function loadFile(file, label) {
+  if (file.size > 32 * 1024 * 1024) throw new Error(label + ' file exceeds 32 MiB.');
+  try { return JSON.parse(await file.text()); }
+  catch { throw new Error(label + ' file could not be read as JSON.'); }
+}
+
+$('#run').onclick = async () => {
+  const [oldFile, newFile] = [files.old, files.new];
+  $('#run').disabled = true;
+  try {
+    const pair = await Promise.all([loadFile(oldFile, 'Before'), loadFile(newFile, 'After')]);
+    if (!picker.open || oldFile !== files.old || newFile !== files.new) return;
+    reset(compare(...pair));
+    picker.close();
+  } catch (error) {
+    $('#error').textContent = clean(error.message);
+  } finally {
+    $('#run').disabled = !files.old || !files.new;
+  }
+};
+reset(seed.report, true);
+
+})();</script>
+</body>
+</html>

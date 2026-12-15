@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="278" viewBox="0 0 1000 278" role="img" aria-labelledby="title desc">
+  <title id="title">Why did pixel-engine appear?</title>
+  <desc id="desc">In the sample, both @folio/export and @folio/preview pull in image-core, which uses pixel-engine. The new package has an install hook.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#dce5dd"/>
+    </pattern>
+    <style>
+      text { font-family: 'Inter', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #17251f }
+      .tag { font-size: 13px; font-weight: 600; letter-spacing: 2px; fill: #52675a }
+      .package { font-size: 20px; font-weight: 650 }
+      .version { font-family: 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #52675a }
+      .node { fill: #fff; stroke: #b3c2b8; stroke-width: 1.5 }
+    </style>
+  </defs>
+  <rect width="1000" height="278" rx="20" fill="#f6f8f4"/>
+  <rect width="1000" height="278" rx="20" fill="url(#dots)"/>
+  <text x="172" y="40" class="tag">DIRECT DEPENDENCIES</text>
+  <text x="500" y="40" class="tag">SHARED PACKAGE</text>
+  <text x="828" y="40" class="tag">NEW INSTALLATION</text>
+  <g stroke="#658476" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M298 102h22q16 0 16 16v70q0 16-16 16h-22M336 153h44m-8-7 8 7-8 7M618 153h86m-8-7 8 7-8 7"/>
+  </g>
+  <rect x="46" y="62" width="252" height="80" rx="14" class="node"/>
+  <rect x="46" y="164" width="252" height="80" rx="14" class="node"/>
+  <rect x="382" y="113" width="236" height="80" rx="14" class="node"/>
+  <rect x="706" y="113" width="244" height="80" rx="14" fill="#17251f"/>
+  <g class="package">
+    <text x="172" y="98">@folio/export</text>
+    <text x="172" y="200">@folio/preview</text>
+    <text x="500" y="149">image-core</text>
+    <text x="828" y="149" style="fill:white">pixel-engine</text>
+  </g>
+  <text x="172" y="122" class="version">4.0.0</text>
+  <text x="172" y="224" class="version">2.9.0</text>
+  <text x="500" y="173" class="version">3.1.0</text>
+  <text x="828" y="173" class="version" style="fill:#c0f581">1.0.2</text>
+  <rect x="742" y="206" width="172" height="31" rx="9" fill="#fff0cc" stroke="#efd396"/>
+  <text x="828" y="227" font-size="14" font-weight="600" style="fill:#7c4807">New install script</text>
+</svg>

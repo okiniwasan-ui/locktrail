@@ -1,0 +1,33 @@
+name: Locktrail
+description: Trace npm lockfile changes to the dependencies that brought them in
+author: okiniwasan-ui
+branding:
+  color: green
+  icon: git-branch
+inputs:
+  base:
+    description: Base Git ref. Defaults to the pull request base commit.
+    required: false
+  path:
+    description: Working tree path to the npm lockfile
+    required: false
+    default: package-lock.json
+  fail-on:
+    description: Optional comma-separated policies (any, added, major, script, source)
+    required: false
+    default: ''
+  limit:
+    description: Maximum rows in the job summary
+    required: false
+    default: '50'
+runs:
+  using: composite
+  steps:
+    - name: Explain dependency changes
+      shell: bash
+      env:
+        LOCKTRAIL_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        LOCKTRAIL_FILE: ${{ inputs.path }}
+        LOCKTRAIL_RULES: ${{ inputs.fail-on }}
+        LOCKTRAIL_LIMIT: ${{ inputs.limit }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/summary.sh"

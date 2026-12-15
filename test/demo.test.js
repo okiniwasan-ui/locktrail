@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+test('hosted examples link to each other and distinguish the two Zod copies', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'locktrail-demo-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/build-demo.js', import.meta.url)), dir]);
+  const home = readFileSync(join(dir, 'index.html'), 'utf8');
+  const expo = readFileSync(join(dir, 'expo.html'), 'utf8');
+  assert.ok(home.includes('href="./expo.html"'));
+  assert.ok(expo.includes('href="./"'));
+  for (const page of [home, expo]) {
+    assert.ok(page.includes("default-src 'none'"));
+    assert.doesNotMatch(page, /<script src=|fetch\(/);
+  }
+  const { report, alternate } = JSON.parse(expo.match(/type="application\/json">([\s\S]+?)<\/script>/)[1]);
+  const removed = report.changes.find(item => item.name === 'zod');
+  assert.equal(removed.type, 'removed');
+  assert.equal(removed.before.version, '3.25.76');
+  assert.deepEqual(removed.before.trails[0].map(s => s.name), ['mobile', 'expo', '@expo/cli', 'zod']);
+  assert.equal(alternate.packages.find(p => p.name === 'zod').version, '4.6.7');
+  assert.equal(report.after.unresolved.length + report.before.unresolved.length, 0);
+});

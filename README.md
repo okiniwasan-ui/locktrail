@@ -1,12 +1,18 @@
 # Locktrail
 
-**Why is this package installed, and what changed since the last commit?**
+**[Try Locktrail in your browser](https://locktrail.dexa-8215.chatgpt.site/) · [Explore a real update](https://locktrail.dexa-8215.chatgpt.site/expo) · [Download the offline viewer](https://github.com/okiniwasan-ui/locktrail/raw/refs/heads/main/locktrail.html)**
 
-Open one npm lockfile to see which dependencies brought a package into your project. Compare two to see what changed, including downgrades and changes in who needs a package. Locktrail runs locally in your browser, terminal or GitHub Actions. It has no runtime dependencies and never installs the packages it reviews.
+Locktrail shows **why an npm package is installed** and **what changed in a large lockfile diff**. Open one `package-lock.json` to trace a package back to its parents. Compare two to spot changes such as downgrades or new install scripts. The browser viewer processes files on your device, with no account or installation required.
 
-**[Download the offline viewer](https://github.com/okiniwasan-ui/locktrail/raw/refs/heads/main/locktrail.html)** · [Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Contribute](CONTRIBUTING.md)
+[Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Give feedback](https://github.com/okiniwasan-ui/locktrail/issues/new?template=viewer-feedback.md) · [Contribute](CONTRIBUTING.md)
 
-## An example
+## What changed in a Zod update?
+
+A [Dependabot PR](https://github.com/vaibhavarora14/sharedmoney-app/pull/455) proposed bumping Zod from 3.25.76 to 4.6.7. The top-level copy was already at 4.6.7. Expo went from 57 to 58, and its CLI dropped a nested copy of Zod.
+
+In the [interactive example](https://locktrail.dexa-8215.chatgpt.site/expo), select the removed `zod` row to trace its old path. Then select **Explore** to see the copy that stayed. The demo includes only the relevant paths from that PR.
+
+## Why is this package here?
 
 You updated an exporter and a previewer. The lockfile now includes `pixel-engine`, a package with an install hook. Which update brought it in?
 
@@ -33,6 +39,8 @@ Press `/` to search for a package, version, installation path or ancestor. Use t
 **Export** copies or saves Markdown for all filtered results across pages. Interactive HTML and JSON include the full report. If clipboard access is unavailable, Locktrail offers the data as a file instead. All processing stays on your device. Reports include package names, paths and versions. Check them before sharing details of a private project. Raw `resolved` and `integrity` values are excluded.
 
 ## Try the CLI
+
+![Locktrail demo output showing a shared dependency with a new install script, a major upgrade and a downgrade](docs/cli.png)
 
 You need Node.js 20 or newer. Git is only needed for Git comparisons and cloning. No install step is required after cloning.
 
@@ -153,6 +161,6 @@ Both JSON formats include `schemaVersion`, `mode` and `totals`. A [comparison](t
 
 ## Development
 
-Run `npm test` for the offline test suite and `npm run build` to regenerate the standalone viewer. See [CONTRIBUTING.md](CONTRIBUTING.md) for a walkthrough.
+Run `npm test` for the offline test suite and `npm run build` to regenerate the standalone viewer. Run `node scripts/build-demo.js` for the two hosted examples in `dist/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for a walkthrough.
 
 [MIT license](LICENSE)

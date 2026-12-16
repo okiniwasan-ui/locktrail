@@ -31,21 +31,52 @@ function git(args, error) {
   }
 }
 
-export function fromGit(ref, path) {
-  const root = git(['rev-parse', '--show-toplevel'], 'Run inside a Git repository or supply two files.').trimEnd();
-  const file = relative(root, path).split(sep).join('/');
-  if (!file || file === '..' || file.startsWith('../') || isAbsolute(file)) {
-    throw new Error('Choose a lockfile inside the Git repository.');
+function outside(path) {
+  return path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
+}
+
+function workingLock(root, path) {
+  let actual;
+  try {
+    actual = relative(realpathSync(root), realpathSync(path));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    throw new Error(`Cannot find ${path} in the working tree. Check the path or use --staged to review the Git index.`);
   }
-  const actual = relative(realpathSync(root), realpathSync(path));
-  if (actual === '..' || actual.startsWith('..' + sep) || isAbsolute(actual)) {
+  if (outside(actual)) {
     throw new Error('The lockfile resolves outside the Git repository.');
   }
+  return readLock(path, 'Current lockfile');
+}
+
+function committedLock(ref, file, label) {
+  const option = label === 'Base' ? '--base' : '--at';
   const sha = git(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'],
-    'Cannot resolve the base commit. Fetch it first or use --base REF.').trim();
+    `Cannot resolve the ${label.toLowerCase()} commit. Fetch it first or use ${option} REF.`).trim();
   const data = git(['cat-file', 'blob', sha + ':' + file],
-    `Cannot read ${file} at the base commit. Check the path and the 32 MiB limit.`);
-  return [parse(data, 'Base lockfile'), readLock(path, 'Current lockfile')];
+    `Cannot read ${file} at the ${label.toLowerCase()} commit. Check the path and the 32 MiB limit.`);
+  return parse(data, label + ' lockfile');
+}
+
+function stagedLock(file) {
+  // Only stage zero represents the resolved index entry. Never choose a
+  // conflict side or fall back to a potentially different working file.
+  const data = git(['cat-file', 'blob', ':0:' + file],
+    `Cannot read ${file} from the Git index. Check for conflicts, a missing entry or a file over 32 MiB.`);
+  return parse(data, 'Staged lockfile');
+}
+
+export function fromGit(ref, path, { staged, at, explore } = {}) {
+  // Strip Git's line ending without trimming spaces from the directory name.
+  const root = git(['rev-parse', '--show-toplevel'],
+    'Run inside a Git repository or supply local files.').replace(/\r?\n$/, '');
+  const rel = relative(root, path);
+  if (!rel || outside(rel)) throw new Error('Choose a lockfile inside the Git repository.');
+  const file = rel.split(sep).join('/');
+  const target = staged ? stagedLock(file)
+    : at !== undefined ? committedLock(at, file, 'Target')
+    : workingLock(root, path);
+  return explore ? [target] : [committedLock(ref, file, 'Base'), target];
 }
 
 export function demo() {

@@ -8,8 +8,12 @@ inputs:
   base:
     description: Base Git ref. Defaults to the pull request base commit.
     required: false
+  at:
+    description: Optional target Git ref. Leave empty to review the working file.
+    required: false
+    default: ''
   path:
-    description: Working tree path to the npm lockfile
+    description: Path to the npm lockfile in the repository
     required: false
     default: package-lock.json
   fail-on:
@@ -27,6 +31,7 @@ runs:
       shell: bash
       env:
         LOCKTRAIL_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        LOCKTRAIL_AT: ${{ inputs.at }}
         LOCKTRAIL_FILE: ${{ inputs.path }}
         LOCKTRAIL_RULES: ${{ inputs.fail-on }}
         LOCKTRAIL_LIMIT: ${{ inputs.limit }}

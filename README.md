@@ -53,7 +53,7 @@ When comparing local files, **Explore** opens the newer file. **Compare** return
 
 ![Locktrail demo output showing a shared dependency with a new install script, a major upgrade and a downgrade](docs/cli.png)
 
-You need Node.js 20 or newer. Git is only needed for Git comparisons and cloning. No install step is required after cloning.
+You need Node.js 20 or newer. Git is only needed for cloning and reading snapshots from a repository. No install step is required after cloning.
 
 ```sh
 git clone https://github.com/okiniwasan-ui/locktrail.git
@@ -77,6 +77,15 @@ locktrail --why zod@4.6.7
 # Compare the working package-lock.json with the last commit
 locktrail
 
+# Review exactly what git add captured, ignoring later edits
+locktrail --staged --fail-on script,downgrade
+
+# Review the last commit, even with local changes
+locktrail --base HEAD^ --at HEAD
+
+# Trace a package on a different branch without switching branches
+locktrail --why zod --at origin/main
+
 # Review changes since a branch point, including local edits
 locktrail --base "$(git merge-base origin/main HEAD)" packages/app/package-lock.json
 
@@ -92,12 +101,22 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `--explore [FILE]` | List installed packages and paths in a single file. Defaults to `package-lock.json`. Works with `--demo`. |
 | `--why NAME [FILE]` | Trace an exact package name or alias, optionally with `@version`. Defaults to `package-lock.json`. HTML opens the full inventory with the search applied. |
 | `-b, --base REF` | Use a locally available Git commit or branch. Default is `HEAD`. |
+| `--staged` | Use the copy in the Git index. Works with comparisons, `--explore` and `--why`. |
+| `--at REF` | Use the copy at a local Git revision. Works with comparisons, `--explore` and `--why`. |
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
 | `--limit N` | Limit text or Markdown rows. Totals and policies consider every change. |
 | `--fail-on RULES` | Return exit code 1 if any comma-separated rule matches. No rules by default. |
 | `--demo` | Review the included example without a Git checkout. |
 
 The exit code is **0** for success, **1** for a matching policy or **2** for an input or usage error. A search without matches returns 0 and an empty result. A policy match still produces the report. The `--base` and `--fail-on` options only apply to comparisons.
+
+### Which copy am I reviewing?
+
+By default, `locktrail` compares `HEAD` with the file on disk. If you run `git add package-lock.json` and then edit the file again, a normal commit takes the staged copy. Run `locktrail --staged` to review that exact snapshot. Use `locktrail --staged --why zod` to trace a dependency in it, even before the first commit.
+
+For two commits, `--base` selects the older side and `--at` selects the newer side. Omitting `--base` uses `HEAD`. Fetch any missing commits first. Both sides of a comparison must contain a lockfile at the same path. A single-file lookup only needs the selected snapshot.
+
+Choose either `--staged` or `--at REF` with one repository path. Both read directly from Git and leave your files, branch and staging area untouched. Missing or conflicted entries return exit code 2. Use two-file mode for renamed lockfiles.
 
 ### Rules
 
@@ -142,11 +161,13 @@ jobs:
         with:
           path: package-lock.json
           limit: 50
+          # Optional. Ignore edits made by earlier steps and read the checked-out commit.
+          # at: HEAD
           # Optional after reviewing the first few reports
           # fail-on: script,source,downgrade
 ```
 
-The action uses Bash, Git and Node.js from the runner. Outside a pull request, supply `base` explicitly. Both revisions must contain the same lockfile path in Git mode. For a new or renamed file, use two-file mode with the appropriate baseline.
+The action uses Bash, Git and Node.js from the runner. The optional `at` input accepts a locally available target revision, just like the CLI’s `--at` flag. Outside a pull request, supply `base` explicitly. Both revisions must contain the same lockfile path in Git mode. For a new or renamed file, use two-file mode with the appropriate baseline.
 
 ## How it works
 

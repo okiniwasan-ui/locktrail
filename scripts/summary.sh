@@ -7,6 +7,9 @@ if [[ -z "${LOCKTRAIL_BASE:-}" ]]; then
 fi
 
 args=(--base "$LOCKTRAIL_BASE" --format markdown --limit "$LOCKTRAIL_LIMIT")
+if [[ -n "${LOCKTRAIL_AT:-}" ]]; then
+  args+=(--at "$LOCKTRAIL_AT")
+fi
 if [[ -n "${LOCKTRAIL_RULES:-}" ]]; then
   args+=(--fail-on "$LOCKTRAIL_RULES")
 fi

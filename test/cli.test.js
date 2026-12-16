@@ -128,11 +128,11 @@ test('Git mode rejects a lockfile symlink pointing outside the checkout', { skip
 test('composite action writes a summary even on policy failure', { skip: process.platform === 'win32' }, t => {
   const { dir } = repo(t);
   const summary = join(dir, 'review.md');
-  const run = rules => spawnSync('bash', [join(root, 'scripts/summary.sh')], {
+  const run = (rules, at = '') => spawnSync('bash', [join(root, 'scripts/summary.sh')], {
     cwd: dir, encoding: 'utf8', env: {
       ...process.env, GITHUB_ACTION_PATH: root, GITHUB_STEP_SUMMARY: summary,
       LOCKTRAIL_FILE: 'app folder/package-lock.json', LOCKTRAIL_BASE: 'HEAD',
-      LOCKTRAIL_LIMIT: '2', LOCKTRAIL_RULES: rules,
+      LOCKTRAIL_LIMIT: '2', LOCKTRAIL_RULES: rules, LOCKTRAIL_AT: at,
     },
   });
   assert.equal(run('source').status, 0);
@@ -142,6 +142,9 @@ test('composite action writes a summary even on policy failure', { skip: process
   assert.equal(body.match(/## Locktrail/g).length, 2);
   assert.match(body, /New install script/);
   assert.match(body, /Showing 2 of 10/);
+  assert.equal(run('script', 'HEAD').status, 0);
+  assert.match(readFileSync(summary, 'utf8').slice(body.length), /No dependency changes detected/);
+  assert.equal(run('script', 'no-such-branch').status, 2);
 });
 
 test('offline HTML contains a parseable viewer, a valid script hash and inert report data', () => {
@@ -198,4 +201,117 @@ test('--fail-on alias can gate a retargeted package', t => {
   const result = invoke(['old', 'new', '--fail-on', 'alias'], dir);
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /Alias target changed/);
+});
+
+test('staged review checks the index even when local edits undo a policy hit', t => {
+  const { dir, sub } = repo(t);
+  const path = join(sub, 'package-lock.json');
+  const [before, after] = demo();
+  execFileSync('git', ['add', 'package-lock.json'], { cwd: sub });
+  writeFileSync(path, JSON.stringify(before));
+  const args = ['--fail-on', 'script', '-f', 'json'];
+  assert.equal(invoke(args, sub).status, 0);
+  const staged = invoke(['--staged', ...args], sub);
+  assert.equal(staged.status, 1, staged.stderr);
+  assert.deepEqual(JSON.parse(staged.stdout), compare(before, after));
+  assert.equal(invoke(['--base', 'HEAD', '--staged', ...args, 'app folder/package-lock.json'], dir).stdout,
+    staged.stdout);
+  assert.deepEqual(JSON.parse(readFileSync(path)), before);
+  rmSync(path);
+  const lookup = invoke(['--staged', '--why', 'pixel-engine', '-f', 'json'], sub);
+  assert.equal(lookup.status, 0, lookup.stderr);
+  assert.deepEqual(JSON.parse(lookup.stdout), explore(after, { why: 'pixel-engine' }));
+});
+
+test('revision comparisons and inventories are independent of local files and the index', t => {
+  const { sub } = repo(t);
+  const git = (...args) => execFileSync('git', args, { cwd: sub, stdio: 'pipe' });
+  git('add', 'package-lock.json');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'update');
+  git('rm', '-q', 'package-lock.json');
+  const status = git('status', '--porcelain');
+  const report = invoke(['--base', 'HEAD^', '--at', 'HEAD', '-f', 'json'], sub);
+  assert.equal(report.status, 0, report.stderr);
+  assert.deepEqual(JSON.parse(report.stdout), compare(...demo()));
+  const inventory = invoke(['--explore', '--at', 'HEAD^', '-f', 'json'], sub);
+  assert.equal(inventory.status, 0, inventory.stderr);
+  assert.deepEqual(JSON.parse(inventory.stdout), explore(demo()[0]));
+  const html = invoke(['--why', 'pixel-engine', '--at', 'HEAD', '-f', 'html'], sub);
+  assert.equal(html.status, 0, html.stderr);
+  assert.match(html.stdout, /"focus":"pixel-engine"/);
+  assert.deepEqual(git('status', '--porcelain'), status);
+});
+
+test('an unresolved index fails even with a valid working lockfile', t => {
+  const { dir } = repo(t);
+  const file = 'app folder/package-lock.json';
+  const object = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  const before = object('rev-parse', 'HEAD:' + file);
+  const after = object('hash-object', '-w', file);
+  execFileSync('git', ['update-index', '--index-info'], {
+    cwd: dir,
+    input: `0 ${'0'.repeat(before.length)}\t${file}\n100644 ${before} 2\t${file}\n100644 ${after} 3\t${file}\n`,
+  });
+  const result = invoke(['--staged', file], dir);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /index.*conflicts/);
+  assert.equal(result.stdout, '');
+});
+
+test('staged inventory works before the first commit and never falls back to disk', t => {
+  const dir = temp(t);
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  git('init', '-q');
+  const file = join(dir, 'package-lock.json');
+  writeFileSync(file, '{"private-data":');
+  git('add', 'package-lock.json');
+  writeFileSync(file, JSON.stringify(demo()[1]));
+  const args = ['--explore', '--staged'];
+  const bad = invoke(args, dir);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /Staged lockfile is not valid JSON/);
+  assert.doesNotMatch(bad.stderr, /private-data/);
+  git('add', 'package-lock.json');
+  assert.equal(invoke(args, dir).stdout, invoke(['--explore'], dir).stdout);
+  assert.equal(invoke(['--staged'], dir).status, 2);
+});
+
+test('missing files and bad revisions identify which input needs attention', t => {
+  const { sub } = repo(t);
+  execFileSync('git', ['rm', '-f', '--cached', 'package-lock.json'], { cwd: sub });
+  const staged = invoke(['--staged'], sub);
+  assert.equal(staged.status, 2);
+  assert.match(staged.stderr, /index/);
+  assert.match(invoke(['--at', 'missing'], sub).stderr, /--at/);
+  rmSync(join(sub, 'package-lock.json'));
+  const missing = invoke([], sub);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /working tree/);
+  assert.doesNotMatch(missing.stderr, /ENOENT|lstat/);
+});
+
+test('incompatible input modes and paths outside Git are rejected', t => {
+  const { dir } = repo(t);
+  for (const args of [['--at', 'HEAD', '--staged'], ['--staged', '--demo'],
+    ['--at', 'HEAD', '--demo'], ['--staged', 'a', 'b'], ['--at', 'HEAD', 'a', 'b'],
+    ['--explore', '--staged', '--base', 'HEAD'], ['--at', 'HEAD', '../x'],
+    ['--staged', '--why', 'a', '../x']]) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2, String(args));
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('Git root paths retain trailing spaces', { skip: process.platform === 'win32' }, t => {
+  const repoDir = join(temp(t), 'project ');
+  mkdirSync(repoDir);
+  execFileSync('git', ['init', '-q'], { cwd: repoDir });
+  writeFileSync(join(repoDir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  execFileSync('git', ['add', '.'], { cwd: repoDir });
+  execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline'], { cwd: repoDir });
+  const result = invoke([], repoDir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /No dependency changes/);
 });

@@ -10,6 +10,8 @@ const help = `Locktrail ${version} — explain npm lockfile changes
 
 Usage
   locktrail [--base REF] [package-lock.json]  Compare a Git commit with the working file
+  locktrail --staged [package-lock.json]      Review exactly what is staged against HEAD
+  locktrail --base REF --at REF [FILE]        Compare two commits without checking them out
   locktrail BEFORE.json AFTER.json            Compare two local files
   locktrail --explore [package-lock.json]     Trace every installed copy in one file
   locktrail --why NAME [package-lock.json]    Show what brings in NAME or NAME@VERSION
@@ -17,10 +19,12 @@ Usage
 
 Options
   -b, --base REF        Base commit or branch (default HEAD)
+      --staged          Read the Git index in place of the working file
+      --at REF          Read a Git revision in place of the working file
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
       --fail-on RULES   Comma-separated rules (any, added, script, source, alias, major, downgrade)
-      --explore         Inspect a single file, without Git or change policies
+      --explore         Inspect one snapshot from disk, --staged or --at REF
       --why NAME        Find an exact name or alias. HTML opens the full file filtered.
   -v, --version         Show the installed version
   -h, --help            Show this help
@@ -37,6 +41,8 @@ async function run() {
       explore: { type: 'boolean' },
       why: { type: 'string' },
       base: { type: 'string', short: 'b' },
+      staged: { type: 'boolean' },
+      at: { type: 'string' },
       format: { type: 'string', short: 'f', default: 'text' },
       limit: { type: 'string' },
       'fail-on': { type: 'string' },
@@ -53,8 +59,13 @@ async function run() {
   if (values.explore && (paths.length > 1 || values.base !== undefined || values['fail-on'] !== undefined)) {
     throw new Error('--explore and --why take one file or --demo. --base and --fail-on require a comparison.');
   }
-  if (paths.length > 2 || (paths.length === 2 && values.base !== undefined) ||
-      (values.demo && (paths.length || values.base !== undefined))) {
+  if (values.staged && values.at !== undefined) {
+    throw new Error('Choose either --staged or --at REF.');
+  }
+  const gitSource = values.staged || values.at !== undefined;
+  const gitOptions = gitSource || values.base !== undefined;
+  if (paths.length > 2 || (paths.length === 2 && gitOptions) ||
+      (values.demo && (paths.length || gitOptions))) {
     throw new Error('Choose Git mode, two files, or --demo. See --help.');
   }
   const format = values.format;
@@ -68,9 +79,9 @@ async function run() {
   }
   const rules = values['fail-on']?.split(',').map(s => s.trim()) ?? [];
   const locks = values.demo ? demo()
-    : values.explore ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
+    : values.explore && !gitSource ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
-    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json');
+    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json', values);
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
     : compare(...locks);

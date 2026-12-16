@@ -12,6 +12,8 @@ A [Dependabot PR](https://github.com/vaibhavarora14/sharedmoney-app/pull/455) pr
 
 In the [interactive example](https://locktrail.dexa-8215.chatgpt.site/expo), select the removed `zod` row to trace its old path. Choose **Trace remaining copy** to see how the web workspace still uses 4.6.7 through `eslint-plugin-react-hooks`. The demo includes only the relevant paths from that PR.
 
+The same PR updated five copies of `semver` from 7.8.5 to 7.8.6. Eight copies of 7.8.5 were still present in the full proposed lockfile. Choose **Check semver** in the example to walk through three of those paths. The Expo CLI copy changed, while `patch-package` and `sharp` kept 7.8.5. Choose **Trace 2 copies of 7.8.5** to see both.
+
 ## Why is this package here?
 
 You updated an exporter and a previewer. The lockfile now includes `pixel-engine`, a package with an install hook. Which update brought it in?
@@ -39,6 +41,7 @@ Choose `before.json` under **Before** and your working `package-lock.json` under
 | Why is a package here? | **Explore one file** and select a package. The diagram starts with a direct dependency or workspace. |
 | Do we use more than one version? | **Multi-version** shows all installations of packages with at least two distinct known versions. Expand the version list to jump between copies. |
 | What did this update change? | **Compare two files** with the older file under **Before**. Use the swap button to reverse them. |
+| Did the update replace every copy of the old version? | In **Compare**, choose **Filters → Review → Previous version remains**. Select a change to check the count across the whole lockfile. Trace that version to see which packages still use it. |
 | Is a removed package really gone? | Open its row to check how many copies remain in the newer lockfile. **Filters → Review → Removed but still installed** shows only partial removals. |
 | Did the package stay at the same version but change who uses it? | Under **Filters**, set **Review** to **Changed usage**. Check the before and after requesters. |
 | What should I double-check? | **Flagged** shows major changes, downgrades, new install scripts, changed alias targets and same-version source changes. |
@@ -46,6 +49,8 @@ Choose `before.json` under **Before** and your working `package-lock.json` under
 Press `/` to search by package, version, installation path or ancestor. Exact package names appear first. Use **Exact name** to exclude path matches, or **Actual package** to find the underlying package across aliases. Type `@folio/export@3.4.1` to open the old version in the sample. The arrow keys move through the list.
 
 When comparing local files, **Explore** opens the newer file. **Compare** returns to your selection, search and filters. A saved standalone comparison contains only the changes. Open the newer lockfile to explore its complete inventory.
+
+The previous-version filter counts **changes**, so one version can appear on several rows. For example, if five copies changed and eight stayed, each of those five rows shows the same lockfile-wide count of 13 → 8. The count uses the actual package behind an alias and matches the exact version string. Copies without a recorded version are listed separately. This check does not add a review flag or change CI exit codes.
 
 ### Can a development dependency ship to users?
 
@@ -183,6 +188,7 @@ The action uses Bash, Git and Node.js from the runner. The optional `at` input a
 
 - Locktrail reads the `packages` map of [npm lockfiles](https://docs.npmjs.com/cli/configuring-npm/package-lock-json/) v2 and v3, including the root entry. The CLI and viewer accept files up to 32 MiB each.
 - It resolves declared dependency names from each package folder up through ancestor `node_modules` directories. Local links point to their real folder inside the lockfile. Root and workspace development dependencies, optional dependencies and installed peers participate. Installed packages look for peer providers beside themselves or higher in the tree.
+- A dependency declared in both `dependencies` and `devDependencies` at the root or in a workspace gets a development edge, matching npm's resolver. The installation's `dev` flag is read independently. An explicitly requested workspace keeps its workspace label.
 - It compares installed locations, so two nested copies can have separate changes. Unmatched copies with the same install name, target and known version are paired as a move only if the match is unique on both sides.
 - For each reported installation, a reverse breadth-first search returns one shortest route per direct dependency or workspace. Text and Markdown show the current routes for added and updated packages and the previous routes for removals. HTML and JSON include both sides when available.
 - Each side shows up to 12 routes of up to 64 steps, with omissions counted. Changes in immediate requesters are checked across all edges, including ones beyond those limits.
@@ -209,6 +215,8 @@ if (fails(report, ['script', 'source'])) process.exitCode = 1;
 Both JSON formats include `schemaVersion`, `mode` and `totals`. A [comparison](test/precision.test.js) adds `before`, `after` and `changes`. An [inventory](test/explorer.test.js) adds `project` and `packages`. The `multiple` count measures installations, so one package installed at two different versions contributes two.
 
 Each installation has a `copyCount` across all versions of the underlying package. For removed rows, `remaining` includes the total copy count, distinct version count, up to four version strings and the number with unknown versions. The display limit keeps repeated summaries small. With `--why`, `packages` and `totals` cover matching copies, while `project.count` and diagnostics cover the whole file. Name matching ignores case and version matching is literal.
+
+For updates and removals with a known old version, [`previousVersion`](test/previous.test.js) contains `before` and `after` counts of that exact package and version. Its `unknown` field counts copies of the old package with an unspecified version in the newer file. Unchanged installations contribute to these counts. Moves and metadata changes omit this field.
 
 ## Development
 

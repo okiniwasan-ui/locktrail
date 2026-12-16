@@ -66,7 +66,9 @@ export function filterRows(rows, { query = '', match = '', group = 'all', usage 
     if (usage === 'dev' && !item.dev) return false;
     if (usage === 'runtime' && item.dev) return false;
     if (usage === 'optional' && !item.optional && !item.devOptional) return false;
-    if (reason === 'remaining') {
+    if (reason === 'previous') {
+      if (!row.previousVersion?.after) return false;
+    } else if (reason === 'remaining') {
       if (!row.remaining?.count) return false;
     } else if (reason === 'parents') {
       if (!row.fields.includes('parents') && !row.fields.includes('direct')) return false;

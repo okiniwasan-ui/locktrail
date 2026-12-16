@@ -121,6 +121,17 @@ export function compare(beforeLock, afterLock) {
   for (const [a, b] of pairs(before.installed, after.installed)) {
     const change = describe(a, b);
     if (!change) continue;
+    // A changed slot says nothing about other copies. Count the old target
+    // in both complete inventories, including unchanged paths and aliases.
+    if (change.before?.version && (change.type === 'removed' || change.type === 'updated')) {
+      const { package: name, version } = change.before;
+      const group = after.copies.get(name);
+      change.previousVersion = {
+        before: before.copies.get(name).versions.get(version),
+        after: group?.versions.get(version) || 0,
+        unknown: group?.unknown || 0,
+      };
+    }
     if (change.type === 'removed') {
       const name = change.before.package;
       if (!remaining.has(name)) {
@@ -129,7 +140,7 @@ export function compare(beforeLock, afterLock) {
         remaining.set(name, {
           count: group?.count || 0, unknown: group?.unknown || 0,
           versionCount: group?.versions.size || 0,
-          versions: group ? [...group.versions].sort().slice(0, 4) : [],
+          versions: group ? [...group.versions.keys()].sort().slice(0, 4) : [],
         });
       }
       change.remaining = remaining.get(name);

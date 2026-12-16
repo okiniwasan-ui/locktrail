@@ -37,6 +37,14 @@ export function remainingVersions({ versions, versionCount, unknown }) {
   return pieces.join(', ');
 }
 
+export function previousLabel({ before, previousVersion: counts }) {
+  const spec = clean(before.package + '@' + before.version);
+  const unit = counts.after === 1 ? 'copy' : 'copies';
+  const unknown = counts.unknown
+    ? ` · ${counts.unknown} unknown version${counts.unknown === 1 ? '' : 's'} in the new lockfile` : '';
+  return `${spec} · ${counts.before} → ${counts.after} ${unit}${unknown}`;
+}
+
 export const bundleHint = 'A development dependency can still ship in a bundled app or VS Code extension.';
 
 function devLabel(entry) {
@@ -134,6 +142,9 @@ function reportRows(report, limit) {
   return report.changes.slice(0, limit).map(c => {
     const item = c.after || c.before;
     const lines = trailsText(item);
+    if (c.previousVersion?.after || c.previousVersion?.unknown) {
+      lines.push('Previous version · ' + previousLabel(c));
+    }
     if (c.remaining?.count) lines.push('Still installed · ' + remainingVersions(c.remaining));
     if (c.fields.includes('parents') || c.fields.includes('direct')) {
       lines.push('Previously requested by ' + parentList(c.before),

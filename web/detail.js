@@ -1,5 +1,6 @@
 import { scopeOf } from '../src/diff.js';
-import { bundleHint, clean, deltaLabel, fieldLabels, labels, lockfileLabels, parentList, remainingLabel, remainingVersions, trailsText, versions, versionText } from '../src/format.js';
+import { bundleHint, clean, deltaLabel, fieldLabels, labels, lockfileLabels, parentList, previousLabel, remainingLabel, remainingVersions, trailsText, versions, versionText } from '../src/format.js';
+import { packageQuery } from '../src/query.js';
 import { explainPath } from './view.js';
 import { el, symbol, iconButton, press, copyOrSave } from './dom.js';
 
@@ -102,6 +103,52 @@ function facts(entry, row) {
   return details;
 }
 
+function copySummary(row, exploreCopies) {
+  const { before, after, remaining, previousVersion: previous } = row;
+  const box = el('div', 'copies');
+  const actions = el('div', 'copy-actions');
+  function action(label, query) {
+    const button = el('button', '', label);
+    button.append(symbol('arrow'));
+    button.onclick = () => exploreCopies(query);
+    actions.append(button);
+  }
+  const sameTarget = before?.package === after?.package;
+  const showPrevious = previous && (previous.after || previous.unknown || (sameTarget && after.copyCount > 1));
+  if (showPrevious) {
+    const title = previous.after ? 'Previous version remains'
+      : previous.unknown ? 'Some versions are unknown' : 'Previous version no longer listed';
+    box.append(el('strong', '', title),
+      el('p', '', previousLabel(row)));
+    // Only offer a jump when the search can express this literal version.
+    const query = before.package + '@' + before.version;
+    const spec = packageQuery(query);
+    if (exploreCopies && previous.after && spec.name === before.package.toLowerCase() && spec.version === before.version) {
+      action(`Trace ${previous.after} ${previous.after === 1 ? 'copy' : 'copies'} of ${before.version}`, query);
+    } else if (!exploreCopies && previous.after) {
+      box.append(el('p', '', 'Open the newer lockfile in Explore to trace these copies.'));
+    }
+  }
+  if (remaining && !showPrevious) {
+    box.append(el('strong', '', remainingLabel(remaining) + ' in the new lockfile'));
+    if (remaining.count) {
+      const label = previous ? `${before.package}@${before.version} is no longer listed. Now installed` : before.package;
+      box.append(el('p', '', label + ' · ' + remainingVersions(remaining)));
+    } else box.append(el('p', '', `This was the last recorded installation of ${before.package}.`));
+  } else if (remaining && remaining.count !== previous.after) {
+    box.append(el('p', '', `All versions · ${remainingVersions(remaining)}`));
+  } else if (after?.copyCount > 1 && !(sameTarget && showPrevious)) {
+    box.append(el('strong', '', `${after.copyCount} copies of ${after.package} in the new lockfile`));
+  }
+  const count = remaining?.count ?? after.copyCount;
+  if (exploreCopies && (remaining ? count > 0 : count > 1) &&
+      !(remaining && count === previous?.after && actions.childElementCount)) {
+    action(count === 1 ? 'Trace remaining copy' : `Explore all ${count} copies`, (after || before).package);
+  }
+  if (actions.childElementCount) box.append(actions);
+  return box;
+}
+
 function versionsList(related, entry, select) {
   const section = el('details', 'facts');
   section.append(el('summary', '', `${entry.copyCount} copies in this lockfile · ${entry.versionCount} known version${entry.versionCount === 1 ? '' : 's'}`));
@@ -157,25 +204,8 @@ export function renderDetail(panel, row, { side, changeSide, move, index, count,
       : explanations[flag];
     panel.append(reviewNote(label, message));
   }
-  const remaining = row.remaining;
-  if (remaining || (!inventory && row.after?.copyCount > 1)) {
-    const summary = el('div', 'copies');
-    if (remaining) {
-      summary.append(el('strong', '', remainingLabel(remaining) + ' in the new lockfile'));
-      summary.append(el('p', '', remaining.count
-        ? `${entry.package} · ${remainingVersions(remaining)}`
-        : `This was the last recorded installation of ${entry.package}.`));
-    } else {
-      summary.append(el('strong', '', `${row.after.copyCount} copies of ${row.after.package} in the new lockfile`));
-    }
-    if (exploreCopies && (remaining?.count || row.after)) {
-      const label = remaining?.count === 1 ? 'Trace remaining copy' : 'Explore all copies';
-      const button = el('button', '', label);
-      button.append(symbol('arrow'));
-      button.onclick = () => exploreCopies((row.after || row.before).package);
-      summary.append(button);
-    }
-    panel.append(summary);
+  if (!inventory && (row.remaining || row.after?.copyCount > 1 || row.previousVersion?.after || row.previousVersion?.unknown)) {
+    panel.append(copySummary(row, exploreCopies));
   }
   if (inventory && entry.script) panel.append(reviewNote('Install script', explanations.script));
   if (row.fields.includes('parents') || row.fields.includes('direct')) {

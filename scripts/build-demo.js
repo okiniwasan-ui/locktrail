@@ -4,7 +4,7 @@ import { compare, explore } from '../src/index.js';
 import { html } from '../src/html.js';
 import { demo } from '../src/input.js';
 
-// The two paths relevant to Zod in SharedMoney PR 455. Deliberately
+// Selected Zod and semver paths in SharedMoney PR 455. Deliberately
 // abbreviated so the demo never suggests this is a whole-project audit.
 const source = 'https://github.com/vaibhavarora14/sharedmoney-app/pull/455';
 const repo = 'https://github.com/okiniwasan-ui/locktrail';
@@ -13,7 +13,8 @@ mkdirSync(out, { recursive: true });
 
 function expoExample(after) {
   const packages = {
-    '': { name: 'Expo example', workspaces: ['mobile', 'web'] },
+    '': { name: 'Expo example', workspaces: ['mobile', 'web'],
+      devDependencies: { 'patch-package': '^8.0.1', sharp: '^0.35.4' } },
     'node_modules/mobile': { link: true, resolved: 'mobile' },
     'node_modules/web': { link: true, resolved: 'web' },
     mobile: { version: '2.31.5', dependencies: { expo: after ? '^58.0.23' : '~57.0.26' } },
@@ -25,8 +26,13 @@ function expoExample(after) {
     'node_modules/expo': {
       version: after ? '58.0.23' : '57.0.26', dependencies: { '@expo/cli': after ? '^58.1.19' : '^57.0.27' },
     },
-    'node_modules/@expo/cli': after ? { version: '58.1.19' }
-      : { version: '57.0.27', dependencies: { zod: '^3.25.76' } },
+    'node_modules/@expo/cli': after ? { version: '58.1.19', dependencies: { semver: '^7.7.4' } }
+      : { version: '57.0.27', dependencies: { zod: '^3.25.76', semver: '^7.6.0' } },
+    'node_modules/@expo/cli/node_modules/semver': { version: after ? '7.8.6' : '7.8.5' },
+    'node_modules/patch-package': { version: '8.0.1', dev: true, dependencies: { semver: '^7.5.3' } },
+    'node_modules/patch-package/node_modules/semver': { version: '7.8.5', dev: true },
+    'node_modules/sharp': { version: '0.35.5', dev: true, dependencies: { semver: '^7.8.5' } },
+    'node_modules/sharp/node_modules/semver': { version: '7.8.5', dev: true },
   };
   if (!after) packages['node_modules/@expo/cli/node_modules/zod'] = { version: '3.25.76' };
   return { lockfileVersion: 3, packages };
@@ -63,10 +69,11 @@ save('expo.html', [expoExample(false), expoExample(true)], 'Locktrail · Did the
   'Trace the Zod copy removed by an Expo upgrade and find the one that stayed.',
   `<aside id="story" hidden data-start="zod" aria-label="Expo example">
     <div class="wrap">
-      <p><b>Did Expo 58 remove Zod?</b> Follow the removed copy, then trace the one that stayed.
-        <a href="${source}" target="_blank" rel="noopener">PR #455</a> · Selected paths only.</p>
+      <p><b>What stayed after the Expo update?</b> Trace Zod or check which copies of semver still use 7.8.5.
+        Selected paths from <a href="${source}" target="_blank" rel="noopener">PR #455</a>.</p>
       <div class="examples">
-        <button data-mode="compare" data-query="zod">Show removed copy</button>
+        <button data-mode="compare" data-query="zod">Trace Zod</button>
+        <button data-mode="compare" data-query="semver">Check semver</button>
         <a class="other" href="./">Main demo →</a>
       </div>
     </div>

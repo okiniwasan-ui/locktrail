@@ -28,11 +28,13 @@ function lookup(nodes, from, name) {
 }
 
 function declarations(info, includeDev) {
+  // Match npm's load order. A root/workspace dev declaration wins when
+  // the same name occurs in multiple maps, independently of the dev flag.
   const types = [
     ['peerDependencies', 'peer'],
-    ...(includeDev ? [['devDependencies', 'dev']] : []),
     ['dependencies', 'runtime'],
     ['optionalDependencies', 'optional'],
+    ...(includeDev ? [['devDependencies', 'dev']] : []),
   ];
   const deps = new Map();
   for (const [field, kind] of types) {
@@ -144,9 +146,8 @@ export function graph(lock) {
       }
       if (child === parent) continue;
       if (parent) child.parents.push({ parent, kind, name });
-      else {
-        const existing = child.starts.findIndex(start => start.name === name);
-        if (existing !== -1) child.starts.splice(existing, 1);
+      else if (!child.starts.some(start => start.name === name)) {
+        // An explicit dependency on a linked workspace keeps its workspace edge.
         child.starts.push({ name, kind });
       }
     }
@@ -158,10 +159,11 @@ export function graph(lock) {
   const copies = new Map();
   for (const node of installed.values()) {
     const key = node.info.name || node.name;
-    if (!copies.has(key)) copies.set(key, { count: 0, versions: new Set(), unknown: 0 });
+    if (!copies.has(key)) copies.set(key, { count: 0, versions: new Map(), unknown: 0 });
     const group = copies.get(key);
     group.count++;
-    if (node.info.version) group.versions.add(node.info.version);
+    const version = node.info.version;
+    if (version) group.versions.set(version, (group.versions.get(version) || 0) + 1);
     else group.unknown++;
   }
   for (const node of installed.values()) {
@@ -183,6 +185,11 @@ export function requesters(node) {
   ];
 }
 
+const maxSteps = 64;
+// Graph nodes are unique to a single lockfile read. Weak keys let a
+// discarded graph go away without retaining the user's data.
+const rootCounts = new WeakMap();
+
 // One reverse breadth-first search finds a shortest trail for each direct
 // dependency. Storing the next hop avoids copying every possible route in a
 // diamond or walking cycles forever. Break ties by sorted installation path.
@@ -191,8 +198,20 @@ export function trace(target) {
   const next = new Map([[target, null]]);
   const trails = [];
   let omitted = 0;
+  let linear = 0;
   for (let i = 0; i < queue.length; i++) {
     const node = queue[i];
+    const parents = node.parents;
+    // Until the first root or fork, every node reaches the exact same
+    // roots. Past the display limit we only need their count. Never add
+    // cached counts from separate branches, which could share a root.
+    if (i === linear && !node.starts.length && parents.length === 1) {
+      if (i >= maxSteps && rootCounts.has(node)) {
+        omitted = rootCounts.get(node);
+        break;
+      }
+      linear++;
+    }
     for (const start of node.starts) {
       if (trails.length >= 12) {
         omitted++;
@@ -200,7 +219,7 @@ export function trace(target) {
       }
       const steps = [];
       let edge = { child: node, ...start };
-      while (edge && steps.length < 64) {
+      while (edge && steps.length < maxSteps) {
         steps.push({
           name: edge.name, path: edge.child.path,
           version: edge.child.info.version ?? null,
@@ -211,11 +230,14 @@ export function trace(target) {
       if (edge) omitted++;
       else trails.push(steps);
     }
-    for (const { parent, kind, name } of node.parents) {
+    for (const { parent, kind, name } of parents) {
       if (next.has(parent)) continue;
       next.set(parent, { child: node, kind, name });
       queue.push(parent);
     }
+  }
+  if (linear >= maxSteps) {
+    for (let i = 0; i < linear; i++) rootCounts.set(queue[i], omitted);
   }
   return { trails, omitted };
 }

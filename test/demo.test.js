@@ -30,5 +30,13 @@ test('hosted examples link to each other and distinguish the two Zod copies', t 
   assert.ok(home.includes('data-query="color-math"'));
   assert.deepEqual(removed.before.trails[0].map(s => s.name), ['mobile', 'expo', '@expo/cli', 'zod']);
   assert.equal(alternate.packages.find(p => p.name === 'zod').version, '4.6.7');
+  assert.deepEqual(removed.previousVersion, { before: 1, after: 0, unknown: 0 });
+  const patch = report.changes.find(c => c.name === 'semver');
+  assert.equal(patch.before.version, '7.8.5');
+  assert.equal(patch.after.version, '7.8.6');
+  assert.deepEqual(patch.previousVersion, { before: 3, after: 2, unknown: 0 });
+  const old = alternate.packages.filter(p => p.package === 'semver' && p.version === '7.8.5');
+  assert.deepEqual(old.map(p => p.trails[0][0].name), ['patch-package', 'sharp']);
+  assert.match(expo, /data-query="semver"/);
   assert.equal(report.after.unresolved.length + report.before.unresolved.length, 0);
 });

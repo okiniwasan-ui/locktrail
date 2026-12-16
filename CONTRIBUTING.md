@@ -20,6 +20,8 @@ Search for `@folio/export@3.4.1` and check that the older route opens. After swi
 
 Switch to **Explore** and select **Multi-version**. Check that you can navigate between both `color-math` versions at a phone width. Save the interactive HTML, open it offline and verify it contains the full inventory. The Markdown export should reflect your active filters.
 
+Build both example pages with `node scripts/build-demo.js dist`. In `dist/expo.html`, select **Check semver**. Verify that 7.8.5 goes from three copies to two. Trace those two copies and confirm that the results show `patch-package` and `sharp`. Return to **Compare** and check that the original row and filter are restored. Also check **Trace Zod**, where the old version disappeared and a different version remains.
+
 ## Where to make a change
 
 | Area | Source |

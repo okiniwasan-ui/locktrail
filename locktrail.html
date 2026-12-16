@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t+uavandWglKfohOEBITeteA0ezf3TwoB3Ea/rOByhE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vG4dygEllt7E1vWAMW4uScbV3+9pqngIsYg2xuvEcsM='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locktrail · npm dependency review</title>
 <style>:root {
@@ -100,6 +100,10 @@ h1 { font-size: clamp(28px, 2.65vw, 35px); line-height: 1.2; letter-spacing: -1.
 kbd { font: 12px/1 var(--mono); border: 1px solid var(--line); padding: 4px 6px; border-radius: 4px; }
 #filters { flex: none; margin-left: 10px; }
 #filters[aria-expanded=true] { color: var(--green); border-color: #86b19a; background: #eef8ee; }
+#previous { width: 100%; justify-content: flex-start; gap: 9px; border: 0; border-radius: 0; padding: 10px 19px; color: var(--green); background: #f0f7ed; text-align: left; font-size: 13px; }
+#previous:hover { background: #e2f3dc; }
+#previous .icon:last-child { margin-left: auto; }
+#previous:focus-visible, .row:focus-visible { outline-offset: -3px; }
 #options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 19px 16px; }
 #options label { font-weight: 600; color: var(--muted); font-size: 12px; }
 #options select { width: 100%; margin-top: 4px; color: var(--ink); font-size: 13px; font-weight: 400; padding: 8px; }
@@ -162,7 +166,11 @@ h3 { font-size: 15px; font-weight: 650; }
 .usage-change p { font-size: 13px; margin-top: 5px; overflow-wrap: anywhere; max-height: 90px; overflow: auto; }
 .copies { padding: 12px 14px; margin-top: 14px; color: #204d37; font-size: 14px; background: #eff8ee; border: 1px solid #cce3cd; border-radius: 9px; overflow-wrap: anywhere; }
 .copies p { margin-top: 4px; font-size: 14px; }
-.copies button { display: flex; margin-top: 9px; }
+.copy-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.copies button { max-width: 100%; overflow-wrap: anywhere; }
+.copy-actions button:first-child { background: var(--green); color: white; border-color: var(--green); }
+.copy-actions button:first-child:hover { background: #134d30; }
+.copies strong:not(:first-child) { display: block; border-top: 1px solid #cce3cd; padding-top: 10px; margin-top: 12px; }
 .note p { font-size: 14px; }
 .diagram small { font-size: 12px; color: var(--muted); }
 .drawing { overflow-y: auto; max-height: 425px; }
@@ -257,7 +265,13 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   .bar { min-height: 64px; }
   #help span { display: none; }
   #help .icon { margin: 0; }
-  #help { width: 34px; padding: 0; }
+  #help { width: 44px; padding: 0; }
+  .close, #pages button, #sheet .actions button { min-height: 44px; width: 44px; }
+  .copy-actions button { flex: 1 0 auto; }
+  .finder, #filters, .diagram-title button, .switch button, #match, .link, .copies button,
+  #options select, .choose, #previous, .examples button, .bar .actions button, .heading .actions button { min-height: 44px; }
+  #sheet .facts summary { padding-block: 12px; }
+  #sheet .facts { padding-top: 0; }
   #groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 14px; }
   #groups.extra { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   #groups.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -273,7 +287,6 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   .results { overflow: visible; }
   .result-foot { padding: 10px 16px; }
   #sheet .detail-head { position: sticky; top: 0; z-index: 1; background: white; padding: 13px 0; margin-top: -12px; }
-  #sheet .actions button { min-height: 37px; width: 37px; }
   #sheet #inspector { overflow: visible; }
   #sheet .sub { margin-top: 0; }
   #sheet .node { padding: 7px 4px; }
@@ -286,12 +299,12 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   #story { font-size: 13px; }
   #story .wrap { padding-block: 10px; }
   .examples { gap: 6px; }
-  .examples button { padding-inline: 7px; font-size: 12px; min-height: 36px; gap: 4px; }
+  .examples button { padding-inline: 7px; font-size: 12px; gap: 4px; }
   #story .other { margin-left: 0; padding: 4px 2px; }
   .bar { flex-wrap: wrap; padding-top: 10px; }
   .brand { font-size: 22px; }
   .brand svg { width: 31px; height: 31px; margin-right: 7px; }
-  nav { width: 100%; order: 3; margin: 6px 0 0; height: 43px; }
+  nav { width: 100%; order: 3; margin: 6px 0 0; height: 44px; }
   nav button { flex: 1; font-size: 14px; }
   .actions button { font-size: 13px; min-height: 36px; padding: 7px 10px; }
   .actions .icon { margin-right: 5px; }
@@ -315,6 +328,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   .metric.all strong { font-size: 22px; }
   .metric-name { overflow-wrap: anywhere; }
   .tools { padding: 12px 10px; }
+  #previous { padding-inline: 12px; }
   #filters { font-size: 13px; padding: 5px 9px; margin-left: 7px; }
   #filters .icon { margin-right: 5px; }
   .finder { padding: 6px 8px; }
@@ -357,11 +371,12 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 13px; row-gap: 5px; }
   .row .name { min-width: 0; }
   .pkg strong { font-size: 15px; }
-  .name small { font-size: 12px; }
+  .name small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
   .versions { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }
   .status { grid-column: 2; grid-row: 1; align-self: start; font-size: 12px; }
   .finder input::placeholder { font-size: 13px; }
   #active { gap: 6px; }
+  #match:not([hidden]) + #conditions { flex-basis: 100%; order: 3; }
   #options select { font-size: 14px; padding: 6px; }
   #groups.extra:not(.six) .metric { font-size: 11px; }
 }
@@ -422,7 +437,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
 </header>
 <aside id="story" hidden aria-label="Sample investigations">
   <div class="wrap">
-    <p><b>Try the sample</b> or open your own npm lockfile. Files stay in your browser.</p>
+    <p><b>Review package-lock.json</b> · Open one file to trace packages or two to compare. Files stay in your browser.</p>
     <div class="examples">
       <button data-mode="compare" data-reason="downgrade"><svg class="icon" aria-hidden="true"><use href="#flag-icon"/></svg>Find a downgrade</button>
       <button data-mode="explore" data-query="color-math"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg>Trace two versions</button>
@@ -455,7 +470,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
       <div id="options" hidden>
         <label>Dependency<select id="scope"><option value="">All types</option><option value="direct">Direct</option><option value="indirect">Indirect</option><option value="untraced">Untraced</option></select></label>
         <label>Lockfile flags<select id="usage"><option value="">All packages</option><option value="runtime">No dev flag</option><option value="dev">Dev flag</option><option value="optional">Optional</option></select></label>
-        <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="alias">Alias changes</option><option value="parents">Changed usage</option><option value="remaining">Removed but still installed</option></select></label>
+        <label>Review<select id="reason"><option value="">All changes</option><option value="previous">Previous version remains</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="alias">Alias changes</option><option value="parents">Changed usage</option><option value="remaining">Removed but still installed</option></select></label>
         <label>Sort by<select id="sort"><option value="">Review priority</option><option value="name">Package A–Z</option><option value="direct">Direct first</option><option value="routes">Most paths</option></select></label>
       </div>
       <div id="active" hidden>
@@ -466,8 +481,9 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
         </select>
         <span id="conditions"></span><button class="link" id="clear">Clear all</button>
       </div>
+      <button id="previous" hidden aria-controls="list"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span></span><svg class="icon" aria-hidden="true"><use href="#arrow-icon"/></svg></button>
       <div class="columns"><span>Package</span><span>Version</span><span id="last-col">Change</span></div>
-      <div id="list" aria-label="Package results"></div>
+      <div id="list" role="group" aria-label="Package results"></div>
       <div class="result-foot">
         <span id="count" role="status"></span>
         <div class="actions" id="pages" hidden>
@@ -519,6 +535,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   <p><b>Dev in lockfile</b> means npm marked this copy for development. A bundler can still include its code in an app or VS Code extension. Choose <b>How to check this copy</b> to find its install path. Check the release build to see what ships, even when the dev flag is absent.</p>
   <h3>What changed after an update?</h3>
   <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
+  <p>To check a partial update, choose <b>Filters → Review → Previous version remains</b>. Select a change to see the exact version’s copy count across both files. Trace the remaining copies to see which packages still request them.</p>
   <h3>What deserves a second look?</h3>
   <p><b>Flagged</b> highlights new install scripts, major version changes, downgrades, changed alias targets and changes to a source at the same version. A flag alone doesn’t tell you whether a package is safe.</p>
   <p>Press <kbd>/</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to move through rows and <kbd>Esc</kbd> to clear a search or close a dialog.</p>
@@ -536,7 +553,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
 </dialog>
 <div id="toast" role="status"></div>
 <noscript>Enable JavaScript to explore this offline report.</noscript>
-<script id="seed" type="application/json">{"report":{"schemaVersion":1,"mode":"compare","before":{"name":"paperplane","version":"1.7.0","count":9,"unresolved":[]},"after":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":3},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"delta":{"level":"major","direction":"upgrade"},"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0}},{"name":"test-pilot","type":"updated","flags":["downgrade"],"fields":["version"],"delta":{"level":"patch","direction":"downgrade"},"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"old-renderer","path":"node_modules/old-renderer","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null,"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"mock-clock","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null,"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"svg-paths","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}}]},"sample":true,"alternate":{"schemaVersion":1,"mode":"explore","project":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"direct":4,"indirect":7,"untraced":0,"dev":3,"scripts":1,"multiple":2},"packages":[{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot/node_modules/color-math","name":"color-math","package":"color-math","version":"1.8.0","dev":true,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"color-math","path":"node_modules/test-pilot/node_modules/color-math","version":"1.8.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/frame-cache","name":"frame-cache","package":"frame-cache","version":"1.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"frame-cache","path":"node_modules/frame-cache","version":"1.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0},{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},{"path":"node_modules/tiny-router","name":"tiny-router","package":"tiny-router","version":"1.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"tiny-router","path":"node_modules/tiny-router","version":"1.1.0","kind":"runtime"}]],"omitted":0}]},"focus":""}</script>
+<script id="seed" type="application/json">{"report":{"schemaVersion":1,"mode":"compare","before":{"name":"paperplane","version":"1.7.0","count":9,"unresolved":[]},"after":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":3},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"delta":{"level":"major","direction":"upgrade"},"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"test-pilot","type":"updated","flags":["downgrade"],"fields":["version"],"delta":{"level":"patch","direction":"downgrade"},"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"old-renderer","path":"node_modules/old-renderer","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null,"previousVersion":{"before":1,"after":0,"unknown":0},"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"mock-clock","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null,"previousVersion":{"before":1,"after":0,"unknown":0},"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"svg-paths","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}}]},"sample":true,"alternate":{"schemaVersion":1,"mode":"explore","project":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"direct":4,"indirect":7,"untraced":0,"dev":3,"scripts":1,"multiple":2},"packages":[{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot/node_modules/color-math","name":"color-math","package":"color-math","version":"1.8.0","dev":true,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"color-math","path":"node_modules/test-pilot/node_modules/color-math","version":"1.8.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/frame-cache","name":"frame-cache","package":"frame-cache","version":"1.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"frame-cache","path":"node_modules/frame-cache","version":"1.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0},{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},{"path":"node_modules/tiny-router","name":"tiny-router","package":"tiny-router","version":"1.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"tiny-router","path":"node_modules/tiny-router","version":"1.1.0","kind":"runtime"}]],"omitted":0}]},"focus":""}</script>
 <script>(() => {
 'use strict';
 // Edges follow the installed tree, so a hoisted package can have several parents.
@@ -569,11 +586,13 @@ function lookup(nodes, from, name) {
 }
 
 function declarations(info, includeDev) {
+  // Match npm's load order. A root/workspace dev declaration wins when
+  // the same name occurs in multiple maps, independently of the dev flag.
   const types = [
     ['peerDependencies', 'peer'],
-    ...(includeDev ? [['devDependencies', 'dev']] : []),
     ['dependencies', 'runtime'],
     ['optionalDependencies', 'optional'],
+    ...(includeDev ? [['devDependencies', 'dev']] : []),
   ];
   const deps = new Map();
   for (const [field, kind] of types) {
@@ -685,9 +704,8 @@ function graph(lock) {
       }
       if (child === parent) continue;
       if (parent) child.parents.push({ parent, kind, name });
-      else {
-        const existing = child.starts.findIndex(start => start.name === name);
-        if (existing !== -1) child.starts.splice(existing, 1);
+      else if (!child.starts.some(start => start.name === name)) {
+        // An explicit dependency on a linked workspace keeps its workspace edge.
         child.starts.push({ name, kind });
       }
     }
@@ -699,10 +717,11 @@ function graph(lock) {
   const copies = new Map();
   for (const node of installed.values()) {
     const key = node.info.name || node.name;
-    if (!copies.has(key)) copies.set(key, { count: 0, versions: new Set(), unknown: 0 });
+    if (!copies.has(key)) copies.set(key, { count: 0, versions: new Map(), unknown: 0 });
     const group = copies.get(key);
     group.count++;
-    if (node.info.version) group.versions.add(node.info.version);
+    const version = node.info.version;
+    if (version) group.versions.set(version, (group.versions.get(version) || 0) + 1);
     else group.unknown++;
   }
   for (const node of installed.values()) {
@@ -724,6 +743,11 @@ function requesters(node) {
   ];
 }
 
+const maxSteps = 64;
+// Graph nodes are unique to a single lockfile read. Weak keys let a
+// discarded graph go away without retaining the user's data.
+const rootCounts = new WeakMap();
+
 // One reverse breadth-first search finds a shortest trail for each direct
 // dependency. Storing the next hop avoids copying every possible route in a
 // diamond or walking cycles forever. Break ties by sorted installation path.
@@ -732,8 +756,20 @@ function trace(target) {
   const next = new Map([[target, null]]);
   const trails = [];
   let omitted = 0;
+  let linear = 0;
   for (let i = 0; i < queue.length; i++) {
     const node = queue[i];
+    const parents = node.parents;
+    // Until the first root or fork, every node reaches the exact same
+    // roots. Past the display limit we only need their count. Never add
+    // cached counts from separate branches, which could share a root.
+    if (i === linear && !node.starts.length && parents.length === 1) {
+      if (i >= maxSteps && rootCounts.has(node)) {
+        omitted = rootCounts.get(node);
+        break;
+      }
+      linear++;
+    }
     for (const start of node.starts) {
       if (trails.length >= 12) {
         omitted++;
@@ -741,7 +777,7 @@ function trace(target) {
       }
       const steps = [];
       let edge = { child: node, ...start };
-      while (edge && steps.length < 64) {
+      while (edge && steps.length < maxSteps) {
         steps.push({
           name: edge.name, path: edge.child.path,
           version: edge.child.info.version ?? null,
@@ -752,11 +788,14 @@ function trace(target) {
       if (edge) omitted++;
       else trails.push(steps);
     }
-    for (const { parent, kind, name } of node.parents) {
+    for (const { parent, kind, name } of parents) {
       if (next.has(parent)) continue;
       next.set(parent, { child: node, kind, name });
       queue.push(parent);
     }
+  }
+  if (linear >= maxSteps) {
+    for (let i = 0; i < linear; i++) rootCounts.set(queue[i], omitted);
   }
   return { trails, omitted };
 }
@@ -941,6 +980,17 @@ function compare(beforeLock, afterLock) {
   for (const [a, b] of pairs(before.installed, after.installed)) {
     const change = describe(a, b);
     if (!change) continue;
+    // A changed slot says nothing about other copies. Count the old target
+    // in both complete inventories, including unchanged paths and aliases.
+    if (change.before?.version && (change.type === 'removed' || change.type === 'updated')) {
+      const { package: name, version } = change.before;
+      const group = after.copies.get(name);
+      change.previousVersion = {
+        before: before.copies.get(name).versions.get(version),
+        after: group?.versions.get(version) || 0,
+        unknown: group?.unknown || 0,
+      };
+    }
     if (change.type === 'removed') {
       const name = change.before.package;
       if (!remaining.has(name)) {
@@ -949,7 +999,7 @@ function compare(beforeLock, afterLock) {
         remaining.set(name, {
           count: group?.count || 0, unknown: group?.unknown || 0,
           versionCount: group?.versions.size || 0,
-          versions: group ? [...group.versions].sort().slice(0, 4) : [],
+          versions: group ? [...group.versions.keys()].sort().slice(0, 4) : [],
         });
       }
       change.remaining = remaining.get(name);
@@ -1041,6 +1091,14 @@ function remainingVersions({ versions, versionCount, unknown }) {
   if (versionCount > versions.length) pieces.push(`+${versionCount - versions.length} more versions`);
   if (unknown) pieces.push(`${unknown} with unknown version`);
   return pieces.join(', ');
+}
+
+function previousLabel({ before, previousVersion: counts }) {
+  const spec = clean(before.package + '@' + before.version);
+  const unit = counts.after === 1 ? 'copy' : 'copies';
+  const unknown = counts.unknown
+    ? ` · ${counts.unknown} unknown version${counts.unknown === 1 ? '' : 's'} in the new lockfile` : '';
+  return `${spec} · ${counts.before} → ${counts.after} ${unit}${unknown}`;
 }
 
 const bundleHint = 'A development dependency can still ship in a bundled app or VS Code extension.';
@@ -1140,6 +1198,9 @@ function reportRows(report, limit) {
   return report.changes.slice(0, limit).map(c => {
     const item = c.after || c.before;
     const lines = trailsText(item);
+    if (c.previousVersion?.after || c.previousVersion?.unknown) {
+      lines.push('Previous version · ' + previousLabel(c));
+    }
     if (c.remaining?.count) lines.push('Still installed · ' + remainingVersions(c.remaining));
     if (c.fields.includes('parents') || c.fields.includes('direct')) {
       lines.push('Previously requested by ' + parentList(c.before),
@@ -1282,7 +1343,9 @@ function filterRows(rows, { query = '', match = '', group = 'all', usage = '', s
     if (usage === 'dev' && !item.dev) return false;
     if (usage === 'runtime' && item.dev) return false;
     if (usage === 'optional' && !item.optional && !item.devOptional) return false;
-    if (reason === 'remaining') {
+    if (reason === 'previous') {
+      if (!row.previousVersion?.after) return false;
+    } else if (reason === 'remaining') {
       if (!row.remaining?.count) return false;
     } else if (reason === 'parents') {
       if (!row.fields.includes('parents') && !row.fields.includes('direct')) return false;
@@ -1433,6 +1496,7 @@ async function copyOrSave(data, filename, type) {
 
 
 
+
 const explanations = {
   script: 'This package can run code during installation. Check its install script before running npm install.',
   major: 'The first version number changed. Check the release notes for breaking changes.',
@@ -1532,6 +1596,52 @@ function facts(entry, row) {
   return details;
 }
 
+function copySummary(row, exploreCopies) {
+  const { before, after, remaining, previousVersion: previous } = row;
+  const box = el('div', 'copies');
+  const actions = el('div', 'copy-actions');
+  function action(label, query) {
+    const button = el('button', '', label);
+    button.append(symbol('arrow'));
+    button.onclick = () => exploreCopies(query);
+    actions.append(button);
+  }
+  const sameTarget = before?.package === after?.package;
+  const showPrevious = previous && (previous.after || previous.unknown || (sameTarget && after.copyCount > 1));
+  if (showPrevious) {
+    const title = previous.after ? 'Previous version remains'
+      : previous.unknown ? 'Some versions are unknown' : 'Previous version no longer listed';
+    box.append(el('strong', '', title),
+      el('p', '', previousLabel(row)));
+    // Only offer a jump when the search can express this literal version.
+    const query = before.package + '@' + before.version;
+    const spec = packageQuery(query);
+    if (exploreCopies && previous.after && spec.name === before.package.toLowerCase() && spec.version === before.version) {
+      action(`Trace ${previous.after} ${previous.after === 1 ? 'copy' : 'copies'} of ${before.version}`, query);
+    } else if (!exploreCopies && previous.after) {
+      box.append(el('p', '', 'Open the newer lockfile in Explore to trace these copies.'));
+    }
+  }
+  if (remaining && !showPrevious) {
+    box.append(el('strong', '', remainingLabel(remaining) + ' in the new lockfile'));
+    if (remaining.count) {
+      const label = previous ? `${before.package}@${before.version} is no longer listed. Now installed` : before.package;
+      box.append(el('p', '', label + ' · ' + remainingVersions(remaining)));
+    } else box.append(el('p', '', `This was the last recorded installation of ${before.package}.`));
+  } else if (remaining && remaining.count !== previous.after) {
+    box.append(el('p', '', `All versions · ${remainingVersions(remaining)}`));
+  } else if (after?.copyCount > 1 && !(sameTarget && showPrevious)) {
+    box.append(el('strong', '', `${after.copyCount} copies of ${after.package} in the new lockfile`));
+  }
+  const count = remaining?.count ?? after.copyCount;
+  if (exploreCopies && (remaining ? count > 0 : count > 1) &&
+      !(remaining && count === previous?.after && actions.childElementCount)) {
+    action(count === 1 ? 'Trace remaining copy' : `Explore all ${count} copies`, (after || before).package);
+  }
+  if (actions.childElementCount) box.append(actions);
+  return box;
+}
+
 function versionsList(related, entry, select) {
   const section = el('details', 'facts');
   section.append(el('summary', '', `${entry.copyCount} copies in this lockfile · ${entry.versionCount} known version${entry.versionCount === 1 ? '' : 's'}`));
@@ -1587,25 +1697,8 @@ function renderDetail(panel, row, { side, changeSide, move, index, count, close,
       : explanations[flag];
     panel.append(reviewNote(label, message));
   }
-  const remaining = row.remaining;
-  if (remaining || (!inventory && row.after?.copyCount > 1)) {
-    const summary = el('div', 'copies');
-    if (remaining) {
-      summary.append(el('strong', '', remainingLabel(remaining) + ' in the new lockfile'));
-      summary.append(el('p', '', remaining.count
-        ? `${entry.package} · ${remainingVersions(remaining)}`
-        : `This was the last recorded installation of ${entry.package}.`));
-    } else {
-      summary.append(el('strong', '', `${row.after.copyCount} copies of ${row.after.package} in the new lockfile`));
-    }
-    if (exploreCopies && (remaining?.count || row.after)) {
-      const label = remaining?.count === 1 ? 'Trace remaining copy' : 'Explore all copies';
-      const button = el('button', '', label);
-      button.append(symbol('arrow'));
-      button.onclick = () => exploreCopies((row.after || row.before).package);
-      summary.append(button);
-    }
-    panel.append(summary);
+  if (!inventory && (row.remaining || row.after?.copyCount > 1 || row.previousVersion?.after || row.previousVersion?.unknown)) {
+    panel.append(copySummary(row, exploreCopies));
   }
   if (inventory && entry.script) panel.append(reviewNote('Install script', explanations.script));
   if (row.fields.includes('parents') || row.fields.includes('direct')) {
@@ -1831,6 +1924,8 @@ let original;
 let inventory;
 let category;
 let selected;
+let retainedChanges;
+let versioned;
 let side;
 let page;
 let views = new WeakMap();
@@ -1926,6 +2021,8 @@ function reset(next, isOriginal, file = null, other = null, focus) {
   original = isOriginal;
   inventory = next.mode === 'explore';
   rows = rowsFor(report);
+  retainedChanges = inventory ? 0 : rows.filter(row => row.previousVersion?.after).length;
+  $('#previous span').textContent = `Review ${retainedChanges} change${retainedChanges === 1 ? '' : 's'} where the previous version remains`;
   selected = null;
   $('#title').textContent = inventory ? 'Package explorer' : 'Dependency changes';
   $('#sample').hidden = !original || !seed.sample;
@@ -1946,15 +2043,31 @@ function reset(next, isOriginal, file = null, other = null, focus) {
   }
   showFilters(Boolean(state.expanded));
   applyView(state);
-  if (focus?.trace && mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
+  // Let the file picker close before moving focus into the new results.
+  if (focus?.trace) queueMicrotask(showMatches);
+}
+
+function showMatches() {
+  if (mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
+  else {
+    const target = $('#list .row') || $('#query');
+    target.focus({ preventScroll: true });
+    if (mobile.matches) $('.tools').scrollIntoView({ block: 'start' });
+  }
 }
 
 function filter(state = {}) {
   const query = $('#query').value.trim();
-  const versioned = packageQuery(query).version !== undefined;
-  if (!query) $('#match').value = '';
-  $('#match').hidden = !query || versioned;
-  const match = $('#match').value;
+  versioned = packageQuery(query).version !== undefined;
+  const searchIn = $('#match');
+  if (!query) searchIn.value = '';
+  searchIn.hidden = !query;
+  // A versioned search always uses exact names. Keep the alias/target
+  // choice visible, including after a jump from a comparison.
+  searchIn.options[0].textContent = versioned ? 'Name or alias' : 'Names & paths';
+  searchIn.options[0].hidden = versioned && searchIn.value === 'exact';
+  searchIn.options[1].hidden = versioned && searchIn.value !== 'exact';
+  const match = searchIn.value;
   const settings = { query, group: category, match };
   const active = [];
   for (const key of options) {
@@ -1965,6 +2078,7 @@ function filter(state = {}) {
   for (const button of $('#groups').children) press(button, button.dataset.type === category);
   $('#filters span').textContent = active.length ? `Filters (${active.length})` : 'Filters';
   $('#active').hidden = !active.length && !query && category === 'all';
+  $('#previous').hidden = !retainedChanges || !$('#active').hidden;
   if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
   filtered = filterRows(rows, settings);
   if (versioned) active.unshift('Exact version');
@@ -2016,9 +2130,12 @@ function rowElement(row, index) {
     pkg.append(flag);
   }
   const descriptor = [];
-  if (row.remaining?.count) descriptor.push('Still installed');
+  if (row.previousVersion?.after) {
+    if ($('#reason').value !== 'previous') descriptor.push('Previous version remains');
+  } else if (row.remaining?.count) descriptor.push(row.previousVersion && !row.previousVersion.unknown
+    ? 'Different version remains' : 'Still installed');
   descriptor.push(...lockfileLabels(item));
-  if (item.versionCount > 1 && inventory) descriptor.push(`${item.versionCount} versions`);
+  if (item.versionCount > 1 && inventory && !versioned) descriptor.push(`${item.versionCount} versions`);
   if (item.package !== row.name) descriptor.push('Alias for ' + item.package);
   else if (item.direct) descriptor.push(inventory ? 'Project dependency' : 'Direct');
   else if (item.parents.length) {
@@ -2099,7 +2216,7 @@ function selectRow(row, source, step = 0) {
   if (source === 'keyboard') trigger.focus();
   if (source === 'page') {
     trigger.focus({ preventScroll: true });
-    if (mobile.matches) $('.columns').scrollIntoView();
+    if (mobile.matches) $('#list').scrollIntoView({ block: 'start' });
   }
   if (source === 'detail' && !mobile.matches) {
     const list = $('#list');
@@ -2154,8 +2271,7 @@ for (const example of document.querySelectorAll('#story button[data-mode]')) {
   example.onclick = () => {
     const { mode, query, reason } = example.dataset;
     switchMode(mode, { query, reason, match: query ? 'exact' : '' });
-    if (mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
-    else $('#query').focus({ preventScroll: true });
+    showMatches();
   };
 }
 
@@ -2171,6 +2287,10 @@ for (const btn of document.querySelectorAll('button.close')) btn.onclick = () =>
 $('#query').oninput = () => filter();
 $('#match').onchange = () => filter();
 $('#filters').onclick = () => showFilters($('#options').hidden);
+$('#previous').onclick = () => {
+  applyView({ reason: 'previous' });
+  showMatches();
+};
 for (const key of options) $('#' + key).onchange = () => filter();
 $('#clear').onclick = () => { clearFilters(); $('#query').focus(); };
 $('#prev').onclick = () => selectRow(filtered[(page - 1) * pageSize], 'page');

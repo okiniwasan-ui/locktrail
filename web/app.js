@@ -20,6 +20,8 @@ let original;
 let inventory;
 let category;
 let selected;
+let retainedChanges;
+let versioned;
 let side;
 let page;
 let views = new WeakMap();
@@ -115,6 +117,8 @@ function reset(next, isOriginal, file = null, other = null, focus) {
   original = isOriginal;
   inventory = next.mode === 'explore';
   rows = rowsFor(report);
+  retainedChanges = inventory ? 0 : rows.filter(row => row.previousVersion?.after).length;
+  $('#previous span').textContent = `Review ${retainedChanges} change${retainedChanges === 1 ? '' : 's'} where the previous version remains`;
   selected = null;
   $('#title').textContent = inventory ? 'Package explorer' : 'Dependency changes';
   $('#sample').hidden = !original || !seed.sample;
@@ -135,15 +139,31 @@ function reset(next, isOriginal, file = null, other = null, focus) {
   }
   showFilters(Boolean(state.expanded));
   applyView(state);
-  if (focus?.trace && mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
+  // Let the file picker close before moving focus into the new results.
+  if (focus?.trace) queueMicrotask(showMatches);
+}
+
+function showMatches() {
+  if (mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
+  else {
+    const target = $('#list .row') || $('#query');
+    target.focus({ preventScroll: true });
+    if (mobile.matches) $('.tools').scrollIntoView({ block: 'start' });
+  }
 }
 
 function filter(state = {}) {
   const query = $('#query').value.trim();
-  const versioned = packageQuery(query).version !== undefined;
-  if (!query) $('#match').value = '';
-  $('#match').hidden = !query || versioned;
-  const match = $('#match').value;
+  versioned = packageQuery(query).version !== undefined;
+  const searchIn = $('#match');
+  if (!query) searchIn.value = '';
+  searchIn.hidden = !query;
+  // A versioned search always uses exact names. Keep the alias/target
+  // choice visible, including after a jump from a comparison.
+  searchIn.options[0].textContent = versioned ? 'Name or alias' : 'Names & paths';
+  searchIn.options[0].hidden = versioned && searchIn.value === 'exact';
+  searchIn.options[1].hidden = versioned && searchIn.value !== 'exact';
+  const match = searchIn.value;
   const settings = { query, group: category, match };
   const active = [];
   for (const key of options) {
@@ -154,6 +174,7 @@ function filter(state = {}) {
   for (const button of $('#groups').children) press(button, button.dataset.type === category);
   $('#filters span').textContent = active.length ? `Filters (${active.length})` : 'Filters';
   $('#active').hidden = !active.length && !query && category === 'all';
+  $('#previous').hidden = !retainedChanges || !$('#active').hidden;
   if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
   filtered = filterRows(rows, settings);
   if (versioned) active.unshift('Exact version');
@@ -205,9 +226,12 @@ function rowElement(row, index) {
     pkg.append(flag);
   }
   const descriptor = [];
-  if (row.remaining?.count) descriptor.push('Still installed');
+  if (row.previousVersion?.after) {
+    if ($('#reason').value !== 'previous') descriptor.push('Previous version remains');
+  } else if (row.remaining?.count) descriptor.push(row.previousVersion && !row.previousVersion.unknown
+    ? 'Different version remains' : 'Still installed');
   descriptor.push(...lockfileLabels(item));
-  if (item.versionCount > 1 && inventory) descriptor.push(`${item.versionCount} versions`);
+  if (item.versionCount > 1 && inventory && !versioned) descriptor.push(`${item.versionCount} versions`);
   if (item.package !== row.name) descriptor.push('Alias for ' + item.package);
   else if (item.direct) descriptor.push(inventory ? 'Project dependency' : 'Direct');
   else if (item.parents.length) {
@@ -288,7 +312,7 @@ function selectRow(row, source, step = 0) {
   if (source === 'keyboard') trigger.focus();
   if (source === 'page') {
     trigger.focus({ preventScroll: true });
-    if (mobile.matches) $('.columns').scrollIntoView();
+    if (mobile.matches) $('#list').scrollIntoView({ block: 'start' });
   }
   if (source === 'detail' && !mobile.matches) {
     const list = $('#list');
@@ -343,8 +367,7 @@ for (const example of document.querySelectorAll('#story button[data-mode]')) {
   example.onclick = () => {
     const { mode, query, reason } = example.dataset;
     switchMode(mode, { query, reason, match: query ? 'exact' : '' });
-    if (mobile.matches && filtered.length === 1) selectRow(filtered[0], 'click');
-    else $('#query').focus({ preventScroll: true });
+    showMatches();
   };
 }
 
@@ -360,6 +383,10 @@ for (const btn of document.querySelectorAll('button.close')) btn.onclick = () =>
 $('#query').oninput = () => filter();
 $('#match').onchange = () => filter();
 $('#filters').onclick = () => showFilters($('#options').hidden);
+$('#previous').onclick = () => {
+  applyView({ reason: 'previous' });
+  showMatches();
+};
 for (const key of options) $('#' + key).onchange = () => filter();
 $('#clear').onclick = () => { clearFilters(); $('#query').focus(); };
 $('#prev').onclick = () => selectRow(filtered[(page - 1) * pageSize], 'page');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, fails, markdown, text } from '../src/index.js';
+import { compare, explore, fails, markdown, text } from '../src/index.js';
 import { demo } from '../src/input.js';
 
 function lock(deps = {}, packages = {}, root = {}) {
@@ -61,6 +61,31 @@ test('shortest route is stable with cycles, peers and a longer alternate path', 
     'node_modules/target': pkg('1', { via: '*', app: '*' }),
   });
   assert.deepEqual(routes(change(compare(lock(), file), 'node_modules/target').after), [['app', 'target']]);
+});
+
+test('a root development declaration takes precedence without inventing a dev flag', () => {
+  // Like diff in npm/cli, the package is listed in both maps.
+  const both = { dependencies: { diff: '^8.0.2' }, devDependencies: { diff: '^8.0.4' } };
+  const file = lock({}, { 'node_modules/diff': pkg('8.0.4') }, both);
+  const [item] = explore(file).packages;
+  assert.equal(item.parents[0].kind, 'dev');
+  assert.equal(item.trails[0][0].kind, 'dev');
+  assert.equal(item.dev, false);
+  const old = structuredClone(file);
+  delete old.packages[''].devDependencies;
+  assert.deepEqual(compare(old, file).changes[0].fields, ['parents']);
+});
+
+test('explicit root declarations preserve npm workspace links without duplicate paths', () => {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    const file = lock({}, {
+      'packages/app': { name: 'app', dependencies: { lib: '*' } },
+      'node_modules/app': { link: true, resolved: 'packages/app' },
+      'node_modules/lib': pkg('1.0.0'),
+    }, { workspaces: ['packages/*'], [field]: { app: '*' } });
+    const [lib] = explore(file).packages;
+    assert.deepEqual(lib.trails.map(path => path.map(s => s.kind)), [['workspace', 'runtime']]);
+  }
 });
 
 test('linked workspaces resolve local installs, hoisting, and workspace dev dependencies', () => {

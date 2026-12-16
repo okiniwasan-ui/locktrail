@@ -17,6 +17,9 @@ test('hosted examples link to each other and distinguish the two Zod copies', t 
   for (const page of [home, expo]) {
     assert.ok(page.includes("default-src 'none'"));
     assert.doesNotMatch(page, /<script src=|fetch\(/);
+    assert.doesNotMatch(page, /dev[- ]only/i);
+    assert.match(page, /How to check this copy/);
+    assert.match(page, /Copy install path/);
   }
   const { report, alternate } = JSON.parse(expo.match(/type="application\/json">([\s\S]+?)<\/script>/)[1]);
   const removed = report.changes.find(item => item.name === 'zod');

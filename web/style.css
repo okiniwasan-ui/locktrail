@@ -135,6 +135,11 @@ h2 .icon { width: 23px; height: 23px; margin-right: 9px; }
 .sub > * { margin-top: 3px; }
 .sub > span::before { content: '·'; padding: 0 7px; }
 .sub code { font-size: 13px; }
+.bundle-check { margin-top: 12px; border-radius: 9px; padding: 12px 14px 0; background: #f0f5fa; color: #2c4961; font-size: 14px; }
+.bundle-check p { margin: 0; color: inherit; }
+.bundle-check summary { padding-block: 12px; cursor: pointer; color: #20558a; font-weight: 600; }
+.bundle-check code { display: block; margin: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
+.bundle-check button { gap: 7px; min-height: 44px; margin-bottom: 12px; }
 .note { margin-top: 15px; background: #fff9ed; border: 1px solid #f1dfb4; border-radius: 9px; padding: 12px 14px; font-size: 13px; color: #694714; }
 .note strong { display: flex; align-items: center; margin-bottom: 3px; color: #7b4804; font-size: 14px; }
 .note svg { margin-right: 7px; width: 15px; fill: currentColor; }

@@ -1,4 +1,4 @@
-import { clean, diagnostics, notes, versions, versionText } from '../src/format.js';
+import { clean, diagnostics, lockfileLabels, notes, versions, versionText } from '../src/format.js';
 import { packageQuery } from '../src/query.js';
 import { categories, filterRows, initialSide, rowsFor, statusLabel } from './view.js';
 import { $, el, press, symbol } from './dom.js';
@@ -206,9 +206,7 @@ function rowElement(row, index) {
   }
   const descriptor = [];
   if (row.remaining?.count) descriptor.push('Still installed');
-  if (item.dev) descriptor.push('Dev only');
-  if (item.devOptional) descriptor.push('Dev and optional');
-  else if (item.optional) descriptor.push('Optional');
+  descriptor.push(...lockfileLabels(item));
   if (item.versionCount > 1 && inventory) descriptor.push(`${item.versionCount} versions`);
   if (item.package !== row.name) descriptor.push('Alias for ' + item.package);
   else if (item.direct) descriptor.push(inventory ? 'Project dependency' : 'Direct');

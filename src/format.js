@@ -11,7 +11,7 @@ export const labels = {
   downgrade: 'Downgrade', alias: 'Alias target changed',
 };
 export const fieldLabels = {
-  direct: 'Direct dependency status', dev: 'Dev-only status', path: 'Install path',
+  direct: 'Direct dependency status', dev: 'npm dev flag', path: 'Install path',
   optional: 'Optional status', devOptional: 'Development and optional use',
   parents: 'Requesting packages or dependency types',
   resolved: 'Resolved location', integrity: 'Integrity hash', package: 'Alias target',
@@ -37,13 +37,28 @@ export function remainingVersions({ versions, versionCount, unknown }) {
   return pieces.join(', ');
 }
 
+export const bundleHint = 'A development dependency can still ship in a bundled app or VS Code extension.';
+
+function devLabel(entry) {
+  if (entry?.devOptional) return 'Dev and optional';
+  return entry?.dev ? 'Dev in lockfile' : '';
+}
+
+export function lockfileLabels(entry) {
+  const labels = [];
+  const dev = devLabel(entry);
+  if (dev) labels.push(dev);
+  if (entry.optional && !entry.devOptional) labels.push('Optional');
+  return labels;
+}
+
 export function notes(change) {
   const result = change.flags.filter(f => !change.delta || !['major', 'downgrade'].includes(f))
     .map(flag => labels[flag]);
   if (change.delta) result.push(deltaLabel(change.delta));
   if (change.fields.includes('direct')) result.push(change.after.direct ? 'Now direct' : 'No longer direct');
   if (change.fields.includes('parents')) result.push('Request changed');
-  if (change.fields.includes('dev')) result.push(change.after.dev ? 'Now dev-only' : 'No longer dev-only');
+  if (change.fields.includes('dev')) result.push(change.after.dev ? 'Dev flag added' : 'Dev flag removed');
   if (change.fields.includes('optional')) result.push(change.after.optional ? 'Now optional' : 'Optional flag removed');
   if (change.fields.includes('devOptional')) result.push('Development and optional use changed');
   if (change.before?.script && change.after && !change.after.script) result.push('Script removed');
@@ -52,10 +67,7 @@ export function notes(change) {
 }
 
 export function inventoryNotes(entry) {
-  const result = [];
-  if (entry.dev) result.push('Dev only');
-  if (entry.optional) result.push('Optional');
-  if (entry.devOptional) result.push('Dev and optional');
+  const result = lockfileLabels(entry);
   if (entry.script) result.push('Install script');
   if (entry.versionCount > 1) result.push(`${entry.versionCount} versions`);
   return result;
@@ -127,9 +139,18 @@ function reportRows(report, limit) {
       lines.push('Previously requested by ' + parentList(c.before),
         'Now requested by ' + parentList(c.after));
     }
-    return { type: c.type, item, version: versions(c), details: notes(c), lines,
+    const details = notes(c);
+    const dev = devLabel(item);
+    if (dev && !c.fields.includes('dev') && !c.fields.includes('devOptional')) details.push(dev);
+    return { type: c.type, item, before: c.before, version: versions(c), details, lines,
       previousPath: c.type === 'moved' ? c.before.path : null };
   });
+}
+
+// Use the displayed rows, including the old side when a dev flag disappears.
+function bundleNotes(rows) {
+  return rows.some(row => devLabel(row.item) || devLabel(row.before))
+    ? [bundleHint + ' Check the build output to confirm.'] : [];
 }
 
 function moreLines(report, limit) {
@@ -159,7 +180,7 @@ export function text(report, limit = Infinity) {
     if (previousPath) lines.push(`  ${clean(previousPath)} → ${clean(item.path)}`);
     else if (item.path !== 'node_modules/' + item.name) lines.push('  ' + clean(item.path));
   }
-  return lines.concat(moreLines(report, limit)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
 }
 
 // Inline code prevents package names from becoming @mentions, links or HTML.
@@ -184,5 +205,5 @@ export function markdown(report, limit = Infinity) {
   }
   lines.push('');
   if (!inventory) lines.push('Routes use the new lockfile, or the old one for removals.');
-  return lines.concat(moreLines(report, limit)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
 }

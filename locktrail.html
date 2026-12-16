@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FtRIGxdvVLNpSsX8Fm0sCpqfn0gZ09LChu4jLsggZ1U='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t+uavandWglKfohOEBITeteA0ezf3TwoB3Ea/rOByhE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locktrail · npm dependency review</title>
 <style>:root {
@@ -142,6 +142,11 @@ h2 .icon { width: 23px; height: 23px; margin-right: 9px; }
 .sub > * { margin-top: 3px; }
 .sub > span::before { content: '·'; padding: 0 7px; }
 .sub code { font-size: 13px; }
+.bundle-check { margin-top: 12px; border-radius: 9px; padding: 12px 14px 0; background: #f0f5fa; color: #2c4961; font-size: 14px; }
+.bundle-check p { margin: 0; color: inherit; }
+.bundle-check summary { padding-block: 12px; cursor: pointer; color: #20558a; font-weight: 600; }
+.bundle-check code { display: block; margin: 10px 0; font-size: 13px; overflow-wrap: anywhere; }
+.bundle-check button { gap: 7px; min-height: 44px; margin-bottom: 12px; }
 .note { margin-top: 15px; background: #fff9ed; border: 1px solid #f1dfb4; border-radius: 9px; padding: 12px 14px; font-size: 13px; color: #694714; }
 .note strong { display: flex; align-items: center; margin-bottom: 3px; color: #7b4804; font-size: 14px; }
 .note svg { margin-right: 7px; width: 15px; fill: currentColor; }
@@ -449,7 +454,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
       </div>
       <div id="options" hidden>
         <label>Dependency<select id="scope"><option value="">All types</option><option value="direct">Direct</option><option value="indirect">Indirect</option><option value="untraced">Untraced</option></select></label>
-        <label>Usage<select id="usage"><option value="">All packages</option><option value="runtime">Exclude dev only</option><option value="dev">Dev only</option><option value="optional">Optional</option></select></label>
+        <label>Lockfile flags<select id="usage"><option value="">All packages</option><option value="runtime">No dev flag</option><option value="dev">Dev flag</option><option value="optional">Optional</option></select></label>
         <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="alias">Alias changes</option><option value="parents">Changed usage</option><option value="remaining">Removed but still installed</option></select></label>
         <label>Sort by<select id="sort"><option value="">Review priority</option><option value="name">Package A–Z</option><option value="direct">Direct first</option><option value="routes">Most paths</option></select></label>
       </div>
@@ -510,6 +515,8 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   <p>Drop your project’s <code>package-lock.json</code> onto the page to <b>Explore</b> it. Select a row and read the diagram from top to bottom. Your project requests direct packages itself. Other packages bring in indirect ones. <b>Untraced</b> means Locktrail couldn’t find a path.</p>
   <h3>Which version am I using?</h3>
   <p>Search for a name like <code>color-math</code>. Choose <b>Exact name</b> to hide packages that only mention it in a path. <b>Actual package</b> groups copies by the package an alias points to. Use <code>color-math@1.8.0</code> to find one version.</p>
+  <h3>Does this package ship with my app?</h3>
+  <p><b>Dev in lockfile</b> means npm marked this copy for development. A bundler can still include its code in an app or VS Code extension. Choose <b>How to check this copy</b> to find its install path. Check the release build to see what ships, even when the dev flag is absent.</p>
   <h3>What changed after an update?</h3>
   <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
   <h3>What deserves a second look?</h3>
@@ -1010,7 +1017,7 @@ const labels = {
   downgrade: 'Downgrade', alias: 'Alias target changed',
 };
 const fieldLabels = {
-  direct: 'Direct dependency status', dev: 'Dev-only status', path: 'Install path',
+  direct: 'Direct dependency status', dev: 'npm dev flag', path: 'Install path',
   optional: 'Optional status', devOptional: 'Development and optional use',
   parents: 'Requesting packages or dependency types',
   resolved: 'Resolved location', integrity: 'Integrity hash', package: 'Alias target',
@@ -1036,13 +1043,28 @@ function remainingVersions({ versions, versionCount, unknown }) {
   return pieces.join(', ');
 }
 
+const bundleHint = 'A development dependency can still ship in a bundled app or VS Code extension.';
+
+function devLabel(entry) {
+  if (entry?.devOptional) return 'Dev and optional';
+  return entry?.dev ? 'Dev in lockfile' : '';
+}
+
+function lockfileLabels(entry) {
+  const labels = [];
+  const dev = devLabel(entry);
+  if (dev) labels.push(dev);
+  if (entry.optional && !entry.devOptional) labels.push('Optional');
+  return labels;
+}
+
 function notes(change) {
   const result = change.flags.filter(f => !change.delta || !['major', 'downgrade'].includes(f))
     .map(flag => labels[flag]);
   if (change.delta) result.push(deltaLabel(change.delta));
   if (change.fields.includes('direct')) result.push(change.after.direct ? 'Now direct' : 'No longer direct');
   if (change.fields.includes('parents')) result.push('Request changed');
-  if (change.fields.includes('dev')) result.push(change.after.dev ? 'Now dev-only' : 'No longer dev-only');
+  if (change.fields.includes('dev')) result.push(change.after.dev ? 'Dev flag added' : 'Dev flag removed');
   if (change.fields.includes('optional')) result.push(change.after.optional ? 'Now optional' : 'Optional flag removed');
   if (change.fields.includes('devOptional')) result.push('Development and optional use changed');
   if (change.before?.script && change.after && !change.after.script) result.push('Script removed');
@@ -1051,10 +1073,7 @@ function notes(change) {
 }
 
 function inventoryNotes(entry) {
-  const result = [];
-  if (entry.dev) result.push('Dev only');
-  if (entry.optional) result.push('Optional');
-  if (entry.devOptional) result.push('Dev and optional');
+  const result = lockfileLabels(entry);
   if (entry.script) result.push('Install script');
   if (entry.versionCount > 1) result.push(`${entry.versionCount} versions`);
   return result;
@@ -1126,9 +1145,18 @@ function reportRows(report, limit) {
       lines.push('Previously requested by ' + parentList(c.before),
         'Now requested by ' + parentList(c.after));
     }
-    return { type: c.type, item, version: versions(c), details: notes(c), lines,
+    const details = notes(c);
+    const dev = devLabel(item);
+    if (dev && !c.fields.includes('dev') && !c.fields.includes('devOptional')) details.push(dev);
+    return { type: c.type, item, before: c.before, version: versions(c), details, lines,
       previousPath: c.type === 'moved' ? c.before.path : null };
   });
+}
+
+// Use the displayed rows, including the old side when a dev flag disappears.
+function bundleNotes(rows) {
+  return rows.some(row => devLabel(row.item) || devLabel(row.before))
+    ? [bundleHint + ' Check the build output to confirm.'] : [];
 }
 
 function moreLines(report, limit) {
@@ -1158,7 +1186,7 @@ function text(report, limit = Infinity) {
     if (previousPath) lines.push(`  ${clean(previousPath)} → ${clean(item.path)}`);
     else if (item.path !== 'node_modules/' + item.name) lines.push('  ' + clean(item.path));
   }
-  return lines.concat(moreLines(report, limit)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
 }
 
 // Inline code prevents package names from becoming @mentions, links or HTML.
@@ -1183,7 +1211,7 @@ function markdown(report, limit = Infinity) {
   }
   lines.push('');
   if (!inventory) lines.push('Routes use the new lockfile, or the old one for removals.');
-  return lines.concat(moreLines(report, limit)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
 }
 
 
@@ -1472,6 +1500,19 @@ function diagram(entry, past, why) {
   return box;
 }
 
+function bundleCheck(entry) {
+  const box = el('div', 'bundle-check');
+  const check = el('details');
+  const copy = el('button', '', 'Copy install path');
+  copy.prepend(symbol('copy'));
+  copy.onclick = () => copyOrSave(clean(entry.path), 'locktrail-install-path.txt', 'text/plain');
+  check.append(el('summary', '', 'How to check this copy'),
+    el('p', '', 'Look for files from this folder in your bundler’s report for the release build. Match the full path to tell copies apart.'),
+    el('code', '', entry.path), copy);
+  box.append(el('p', '', bundleHint), check);
+  return box;
+}
+
 function facts(entry, row) {
   const details = el('details', 'facts');
   const changed = row.fields.includes('parents') || row.fields.includes('direct');
@@ -1532,13 +1573,12 @@ function renderDetail(panel, row, { side, changeSide, move, index, count, close,
   meta.append(el('code', '', info));
   const kind = { direct: 'Direct', indirect: 'Indirect', untraced: 'Untraced' }[scopeOf(entry)];
   meta.append(el('span', '', kind));
-  if (entry.dev) meta.append(el('span', '', 'Dev only'));
-  if (entry.devOptional) meta.append(el('span', '', 'Dev and optional'));
-  else if (entry.optional) meta.append(el('span', '', 'Optional'));
+  for (const label of lockfileLabels(entry)) meta.append(el('span', '', label));
   if (row.delta && !row.flags.includes('major') && !row.flags.includes('downgrade')) {
     meta.append(el('span', '', deltaLabel(row.delta)));
   }
   panel.append(meta);
+  if (entry.dev || entry.devOptional) panel.append(bundleCheck(entry));
   for (const flag of row.flags) {
     if (flag === 'major' && row.flags.includes('downgrade')) continue;
     const label = ['major', 'downgrade'].includes(flag) && row.delta ? deltaLabel(row.delta) : labels[flag];
@@ -1977,9 +2017,7 @@ function rowElement(row, index) {
   }
   const descriptor = [];
   if (row.remaining?.count) descriptor.push('Still installed');
-  if (item.dev) descriptor.push('Dev only');
-  if (item.devOptional) descriptor.push('Dev and optional');
-  else if (item.optional) descriptor.push('Optional');
+  descriptor.push(...lockfileLabels(item));
   if (item.versionCount > 1 && inventory) descriptor.push(`${item.versionCount} versions`);
   if (item.package !== row.name) descriptor.push('Alias for ' + item.package);
   else if (item.direct) descriptor.push(inventory ? 'Project dependency' : 'Direct');

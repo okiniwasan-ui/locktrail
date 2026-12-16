@@ -1,5 +1,5 @@
 import { scopeOf } from '../src/diff.js';
-import { clean, deltaLabel, fieldLabels, labels, parentList, remainingLabel, remainingVersions, trailsText, versions, versionText } from '../src/format.js';
+import { bundleHint, clean, deltaLabel, fieldLabels, labels, lockfileLabels, parentList, remainingLabel, remainingVersions, trailsText, versions, versionText } from '../src/format.js';
 import { explainPath } from './view.js';
 import { el, symbol, iconButton, press, copyOrSave } from './dom.js';
 
@@ -70,6 +70,19 @@ function diagram(entry, past, why) {
   return box;
 }
 
+function bundleCheck(entry) {
+  const box = el('div', 'bundle-check');
+  const check = el('details');
+  const copy = el('button', '', 'Copy install path');
+  copy.prepend(symbol('copy'));
+  copy.onclick = () => copyOrSave(clean(entry.path), 'locktrail-install-path.txt', 'text/plain');
+  check.append(el('summary', '', 'How to check this copy'),
+    el('p', '', 'Look for files from this folder in your bundler’s report for the release build. Match the full path to tell copies apart.'),
+    el('code', '', entry.path), copy);
+  box.append(el('p', '', bundleHint), check);
+  return box;
+}
+
 function facts(entry, row) {
   const details = el('details', 'facts');
   const changed = row.fields.includes('parents') || row.fields.includes('direct');
@@ -130,13 +143,12 @@ export function renderDetail(panel, row, { side, changeSide, move, index, count,
   meta.append(el('code', '', info));
   const kind = { direct: 'Direct', indirect: 'Indirect', untraced: 'Untraced' }[scopeOf(entry)];
   meta.append(el('span', '', kind));
-  if (entry.dev) meta.append(el('span', '', 'Dev only'));
-  if (entry.devOptional) meta.append(el('span', '', 'Dev and optional'));
-  else if (entry.optional) meta.append(el('span', '', 'Optional'));
+  for (const label of lockfileLabels(entry)) meta.append(el('span', '', label));
   if (row.delta && !row.flags.includes('major') && !row.flags.includes('downgrade')) {
     meta.append(el('span', '', deltaLabel(row.delta)));
   }
   panel.append(meta);
+  if (entry.dev || entry.devOptional) panel.append(bundleCheck(entry));
   for (const flag of row.flags) {
     if (flag === 'major' && row.flags.includes('downgrade')) continue;
     const label = ['major', 'downgrade'].includes(flag) && row.delta ? deltaLabel(row.delta) : labels[flag];

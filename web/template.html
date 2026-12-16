@@ -87,7 +87,7 @@
       </div>
       <div id="options" hidden>
         <label>Dependency<select id="scope"><option value="">All types</option><option value="direct">Direct</option><option value="indirect">Indirect</option><option value="untraced">Untraced</option></select></label>
-        <label>Usage<select id="usage"><option value="">All packages</option><option value="runtime">Exclude dev only</option><option value="dev">Dev only</option><option value="optional">Optional</option></select></label>
+        <label>Lockfile flags<select id="usage"><option value="">All packages</option><option value="runtime">No dev flag</option><option value="dev">Dev flag</option><option value="optional">Optional</option></select></label>
         <label>Review<select id="reason"><option value="">All changes</option><option value="major">Major changes</option><option value="downgrade">Downgrades</option><option value="script">New install scripts</option><option value="source">Source changes</option><option value="alias">Alias changes</option><option value="parents">Changed usage</option><option value="remaining">Removed but still installed</option></select></label>
         <label>Sort by<select id="sort"><option value="">Review priority</option><option value="name">Package A–Z</option><option value="direct">Direct first</option><option value="routes">Most paths</option></select></label>
       </div>
@@ -148,6 +148,8 @@
   <p>Drop your project’s <code>package-lock.json</code> onto the page to <b>Explore</b> it. Select a row and read the diagram from top to bottom. Your project requests direct packages itself. Other packages bring in indirect ones. <b>Untraced</b> means Locktrail couldn’t find a path.</p>
   <h3>Which version am I using?</h3>
   <p>Search for a name like <code>color-math</code>. Choose <b>Exact name</b> to hide packages that only mention it in a path. <b>Actual package</b> groups copies by the package an alias points to. Use <code>color-math@1.8.0</code> to find one version.</p>
+  <h3>Does this package ship with my app?</h3>
+  <p><b>Dev in lockfile</b> means npm marked this copy for development. A bundler can still include its code in an app or VS Code extension. Choose <b>How to check this copy</b> to find its install path. Check the release build to see what ships, even when the dev flag is absent.</p>
   <h3>What changed after an update?</h3>
   <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
   <h3>What deserves a second look?</h3>

@@ -47,6 +47,16 @@ Press `/` to search by package, version, installation path or ancestor. Exact pa
 
 When comparing local files, **Explore** opens the newer file. **Compare** returns to your selection, search and filters. A saved standalone comparison contains only the changes. Open the newer lockfile to explore its complete inventory.
 
+### Can a development dependency ship to users?
+
+Yes. **Dev in lockfile** means npm set `dev: true` for that copy. A build can still include its code in a bundled app or VS Code extension. The absence of the flag also tells you nothing conclusive about the final bundle.
+
+For example, a linter and a VS Code language client can each depend on a different copy of the same package. Both copies may have the dev flag even if only the language client’s copy ships. Select a copy, expand **How to check this copy**, then **Copy install path**. Match files from that folder against the release build’s bundle report. For a VS Code extension, verify the output included in the `.vsix`.
+
+**Filters → Lockfile flags** uses the selected package’s npm metadata. **Dev flag** matches `dev: true`. **Optional** also includes `devOptional`, which npm uses for a package on both a development path and an optional path from a non-dev dependency. In a comparison, filters use the newer entry or the older one for removals.
+
+### Export a report
+
 **Export** copies or saves Markdown for all filtered results across pages. Interactive HTML and JSON include the full report. If clipboard access is unavailable, Locktrail offers the data as a file instead. All processing stays on your device. Reports include package names, paths and versions. Check them before sharing details of a private project. Raw `resolved` and `integrity` values are excluded.
 
 ## Try the CLI

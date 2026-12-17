@@ -391,4 +391,46 @@ test('the action compares a renamed lockfile including spaces and preserves poli
     });
     assert.equal(result.status, 1, result.stderr);
     assert.match(readFileSync(summary, 'utf8'), /Showing 1 of 10/);
+    assert.match(readFileSync(summary, 'utf8'), /Matches only beyond the row limit · downgrade/);
   });
+
+test('repeated --fail-on options combine with lists and validate every occurrence', () => {
+  for (const args of [
+    ['--fail-on', 'downgrade', '--fail-on', 'source'],
+    ['--fail-on=source, alias', '--fail-on=downgrade'],
+    ['--fail-on=alias, downgrade', '--fail-on', 'source'],
+  ]) {
+    const result = invoke(['--demo', ...args]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout, /^Policy failed · downgrade$/m);
+  }
+  for (const invalid of ['typo', '', 'script,']) {
+    const result = invoke(['--demo', '--fail-on=' + invalid, '--fail-on', 'script']);
+    assert.equal(result.status, 2, invalid);
+    assert.match(result.stderr, /Unknown --fail-on rule/);
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('policy summaries distinguish matches outside the limit without leaking hidden rows', () => {
+  for (const format of ['text', 'markdown']) {
+    const args = ['--demo', '-f', format, '--limit', '1'];
+    const limited = invoke([...args, '--fail-on', 'script,major,source', '--fail-on', 'script,downgrade']);
+    assert.equal(limited.status, 1, limited.stderr);
+    assert.match(limited.stdout, /Policy failed · script, major, downgrade\n/);
+    assert.match(limited.stdout, /Matches only beyond the row limit · major, downgrade\n/);
+    assert.doesNotMatch(limited.stdout, /test-pilot|Major upgrade/);
+    const pass = invoke([...args, '--fail-on', 'alias', '--fail-on', 'source']);
+    assert.equal(pass.status, 0);
+    assert.equal(pass.stdout, invoke(args).stdout);
+  }
+});
+
+test('multiple rules preserve JSON and offline HTML exactly', () => {
+  for (const format of ['json', 'html']) {
+    const args = ['--demo', '-f', format];
+    const result = invoke([...args, '--fail-on', 'script', '--fail-on', 'alias']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, invoke(args).stdout);
+  }
+});

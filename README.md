@@ -126,10 +126,18 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `--at REF` | Use the copy at a local Git revision. Works with comparisons, `--explore` and `--why`. |
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
 | `--limit N` | Limit text or Markdown rows. Installation changes take priority, then request edits fill the remaining space. |
-| `--fail-on RULES` | Return exit code 1 if any comma-separated rule matches. No rules by default. |
+| `--fail-on RULES` | Repeat the option or separate rules with commas. Any match returns exit code 1. No rules by default. |
 | `--demo` | Review the included example without a Git checkout. |
 
 The exit code is **0** for success, **1** for a matching policy or **2** for an input or usage error. A search without matches returns 0 and an empty result. A policy match still produces the report. The `--base` and `--fail-on` options only apply to comparisons.
+
+For example, `--fail-on downgrade --fail-on source` checks both rules, just like `--fail-on downgrade,source`. Each rule is checked against the full comparison. Repeated names count once and an unknown name is an error even if another rule matches.
+
+```sh
+locktrail --demo --limit 1 --fail-on downgrade --fail-on source
+```
+
+The first row shows a new install script. The command still exits with 1 because a later row contains a downgrade. Text and Markdown reports name the rules that failed and identify any whose matches are all outside the row limit. Remove `--limit` to see the affected packages, or increase `limit` in the GitHub Action. JSON and HTML keep their normal format.
 
 ### Which copy am I reviewing?
 

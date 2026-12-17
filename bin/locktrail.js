@@ -24,7 +24,8 @@ Options
       --at REF          Read a Git revision in place of the working file
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
-      --fail-on RULES   Comma-separated rules (any, added, script, source, alias, major, downgrade)
+      --fail-on RULES   Repeat or separate with commas. Any matching rule fails the review.
+                        Rules: any, added, script, source, alias, major, downgrade
       --explore         Inspect one snapshot from disk, --staged or --at REF
       --why NAME        Find an exact name or alias. HTML opens the full file filtered.
   -v, --version         Show the installed version
@@ -47,7 +48,7 @@ async function run() {
       at: { type: 'string' },
       format: { type: 'string', short: 'f', default: 'text' },
       limit: { type: 'string' },
-      'fail-on': { type: 'string' },
+      'fail-on': { type: 'string', multiple: true },
     },
     allowPositionals: true,
   });
@@ -83,7 +84,7 @@ async function run() {
       !Number.isSafeInteger(limit) || limit < 1)) {
     throw new Error('--limit requires a positive integer and text or markdown output.');
   }
-  const rules = values['fail-on']?.split(',').map(s => s.trim()) ?? [];
+  const rules = new Set((values['fail-on'] ?? []).flatMap(list => list.split(',').map(s => s.trim())));
   const locks = values.demo ? demo()
     : values.explore && !gitSource ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
@@ -91,7 +92,8 @@ async function run() {
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
     : compare(...locks);
-  const failed = !values.explore && fails(report, rules);
+  // Check every rule, even after a hit, so a later typo is still an error.
+  const matched = [...rules].filter(rule => fails(report, [rule]));
   let output;
   if (format === 'json') output = JSON.stringify(report, null, 2) + '\n';
   else if (format === 'html') {
@@ -101,9 +103,19 @@ async function run() {
       focus: values.why,
       alternate: values.demo ? (values.explore ? compare(...locks) : explore(locks[1])) : null,
     });
-  } else output = (format === 'markdown' ? markdown : text)(report, limit);
+  } else {
+    output = (format === 'markdown' ? markdown : text)(report, limit);
+    if (matched.length) {
+      output += '\nPolicy failed · ' + matched.join(', ') + '\n';
+      if (limit < report.changes.length) {
+        const visible = { ...report, changes: report.changes.slice(0, limit) };
+        const hidden = matched.filter(rule => !fails(visible, [rule]));
+        if (hidden.length) output += '\nMatches only beyond the row limit · ' + hidden.join(', ') + '\n';
+      }
+    }
+  }
   process.stdout.write(output);
-  if (failed) process.exitCode = 1;
+  if (matched.length) process.exitCode = 1;
 }
 
 process.stdout.on('error', error => {

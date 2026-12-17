@@ -19,6 +19,7 @@ Usage
 
 Options
   -b, --base REF        Base commit or branch (default HEAD)
+      --base-path FILE  Old lockfile path for a Git comparison after a move
       --staged          Read the Git index in place of the working file
       --at REF          Read a Git revision in place of the working file
   -f, --format FORMAT   text (default), markdown, json or html
@@ -41,6 +42,7 @@ async function run() {
       explore: { type: 'boolean' },
       why: { type: 'string' },
       base: { type: 'string', short: 'b' },
+      'base-path': { type: 'string' },
       staged: { type: 'boolean' },
       at: { type: 'string' },
       format: { type: 'string', short: 'f', default: 'text' },
@@ -55,6 +57,10 @@ async function run() {
     values.why = values.why.trim();
     if (!values.why) throw new Error('--why needs a package name or name@version.');
     values.explore = true;
+  }
+  const basePath = values['base-path'];
+  if (basePath !== undefined && (!basePath || values.demo || values.explore || paths.length > 1)) {
+    throw new Error('--base-path needs an old file path and a Git comparison with at most one target file.');
   }
   if (values.explore && (paths.length > 1 || values.base !== undefined || values['fail-on'] !== undefined)) {
     throw new Error('--explore and --why take one file or --demo. --base and --fail-on require a comparison.');
@@ -81,7 +87,7 @@ async function run() {
   const locks = values.demo ? demo()
     : values.explore && !gitSource ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
-    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json', values);
+    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json', { ...values, basePath });
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
     : compare(...locks);

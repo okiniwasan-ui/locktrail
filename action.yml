@@ -16,6 +16,10 @@ inputs:
     description: Path to the npm lockfile in the repository
     required: false
     default: package-lock.json
+  base-path:
+    description: Lockfile path at the base commit. Defaults to the target path.
+    required: false
+    default: ''
   fail-on:
     description: Optional comma-separated policies (any, added, major, script, source, alias, downgrade)
     required: false
@@ -33,6 +37,7 @@ runs:
         LOCKTRAIL_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
         LOCKTRAIL_AT: ${{ inputs.at }}
         LOCKTRAIL_FILE: ${{ inputs.path }}
+        LOCKTRAIL_BASE_PATH: ${{ inputs.base-path }}
         LOCKTRAIL_RULES: ${{ inputs.fail-on }}
         LOCKTRAIL_LIMIT: ${{ inputs.limit }}
       run: bash "$GITHUB_ACTION_PATH/scripts/summary.sh"

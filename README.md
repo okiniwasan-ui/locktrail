@@ -121,6 +121,7 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `--explore [FILE]` | List installed packages and paths in a single file. Defaults to `package-lock.json`. Works with `--demo`. |
 | `--why NAME [FILE]` | Trace an exact package name or alias, optionally with `@version`. Defaults to `package-lock.json`. HTML opens the full inventory with the search applied. |
 | `-b, --base REF` | Use a locally available Git commit or branch. Default is `HEAD`. |
+| `--base-path FILE` | Read the old lockfile from this path at the base commit. Defaults to the target path. |
 | `--staged` | Use the copy in the Git index. Works with comparisons, `--explore` and `--why`. |
 | `--at REF` | Use the copy at a local Git revision. Works with comparisons, `--explore` and `--why`. |
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
@@ -134,9 +135,23 @@ The exit code is **0** for success, **1** for a matching policy or **2** for an 
 
 By default, `locktrail` compares `HEAD` with the file on disk. If you run `git add package-lock.json` and then edit the file again, a normal commit takes the staged copy. Run `locktrail --staged` to review that exact snapshot. Use `locktrail --staged --why zod` to trace a dependency in it, even before the first commit.
 
-For two commits, `--base` selects the older side and `--at` selects the newer side. Omitting `--base` uses `HEAD`. Fetch any missing commits first. Both sides of a comparison must contain a lockfile at the same path. A single-file lookup only needs the selected snapshot.
+For two commits, `--base` selects the older side and `--at` selects the newer side. Omitting `--base` uses `HEAD`. Fetch any missing commits first. A single-file lookup only needs the selected snapshot.
 
-Choose either `--staged` or `--at REF` with one repository path. Both read directly from Git and leave your files, branch and staging area untouched. Missing or conflicted entries return exit code 2. Use two-file mode for renamed lockfiles.
+Choose either `--staged` or `--at REF` with one repository path. Both read directly from Git and leave your files, branch and staging area untouched. Missing or conflicted entries return exit code 2.
+
+### Review a moved or renamed lockfile
+
+If the app moved from the repository root to `apps/web`, use `--base-path` for the old name and put the new name last. Run these examples from the repository root.
+
+```sh
+# Compare HEAD with the staged move
+locktrail --staged --base-path package-lock.json apps/web/package-lock.json
+
+# Review the move after committing it
+locktrail --base HEAD^ --at HEAD --base-path package-lock.json apps/web/package-lock.json
+```
+
+Omit `--staged` in the first command to check the file on disk. Both paths are relative to your current directory and must stay inside the repository. Only the base commit needs to contain the old file. Locktrail never guesses a rename or treats a missing baseline as an empty project.
 
 ### Rules
 
@@ -187,7 +202,15 @@ jobs:
           # fail-on: script,source,downgrade
 ```
 
-The action uses Bash, Git and Node.js from the runner. The optional `at` input accepts a locally available target revision, just like the CLI’s `--at` flag. Outside a pull request, supply `base` explicitly. Both revisions must contain the same lockfile path in Git mode. For a new or renamed file, use two-file mode with the appropriate baseline.
+The action uses Bash, Git and Node.js from the runner. The optional `at` input accepts a locally available target revision, just like the CLI’s `--at` flag. Outside a pull request, supply `base` explicitly.
+
+For a move into `apps/web`, include both files in the workflow's `paths` filter and set the action inputs below. After merging the move, remove `base-path` so future reviews use the new path on both sides.
+
+```yaml
+with:
+  base-path: package-lock.json
+  path: apps/web/package-lock.json
+```
 
 ## How it works
 

@@ -336,3 +336,59 @@ test('a staged pin survives JSON, HTML and Markdown without tripping installatio
   const data = JSON.parse(run('html').match(/type="application\/json">([\s\S]+?)<\/script>/)[1]);
   assert.deepEqual(data.report, json);
 });
+
+test('a moved lockfile uses the explicit base path for disk, index and commit reviews', t => {
+  const { dir, sub } = repo(t);
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  const old = 'app folder/package-lock.json';
+  git('mv', old, 'package-lock.json');
+  const missing = invoke([], dir);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /--base-path/);
+
+  const expected = compare(...demo());
+  const check = (cwd, ...args) => {
+    const result = invoke([...args, '--fail-on', 'script', '-f', 'json'], cwd);
+    assert.equal(result.status, 1, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), expected);
+  };
+  check(dir, '--base-path', old);
+  git('add', 'package-lock.json');
+  writeFileSync(join(dir, 'package-lock.json'), '{}');
+  check(sub, '--staged', '--base-path', 'package-lock.json', '../package-lock.json');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'move and update');
+  const status = git('status', '--porcelain');
+  check(dir, '--base', 'HEAD^', '--base-path', old, '--at', 'HEAD');
+  assert.deepEqual(git('status', '--porcelain'), status);
+});
+
+test('the base path must be a file within the repository and requires a Git comparison', t => {
+  const { dir } = repo(t);
+  const path = 'app folder/package-lock.json';
+  for (const args of [['--base-path=', path], ['--base-path', '../outside', path],
+    ['--base-path', 'missing', path], ['--base-path', path, '--why', 'x'],
+    ['--base-path', path, '--demo'], ['--base-path', path, path, path]]) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2, String(args));
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /--base-path/);
+  }
+});
+
+test('the action compares a renamed lockfile including spaces and preserves policy failures',
+  { skip: process.platform === 'win32' }, t => {
+    const { dir } = repo(t);
+    const summary = join(dir, 'review.md');
+    const old = 'app folder/package-lock.json';
+    execFileSync('git', ['mv', old, 'package-lock.json'], { cwd: dir });
+    const result = spawnSync('bash', [join(root, 'scripts/summary.sh')], {
+      cwd: dir, encoding: 'utf8', env: {
+        ...process.env, GITHUB_ACTION_PATH: root, GITHUB_STEP_SUMMARY: summary,
+        LOCKTRAIL_BASE: 'HEAD', LOCKTRAIL_BASE_PATH: old, LOCKTRAIL_FILE: 'package-lock.json',
+        LOCKTRAIL_LIMIT: '1', LOCKTRAIL_RULES: 'downgrade', LOCKTRAIL_AT: '',
+      },
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(readFileSync(summary, 'utf8'), /Showing 1 of 10/);
+  });

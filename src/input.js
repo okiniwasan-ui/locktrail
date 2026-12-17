@@ -53,8 +53,9 @@ function committedLock(ref, file, label) {
   const option = label === 'Base' ? '--base' : '--at';
   const sha = git(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'],
     `Cannot resolve the ${label.toLowerCase()} commit. Fetch it first or use ${option} REF.`).trim();
+  const hint = label === 'Base' ? ' If the file moved, use --base-path with its old path.' : '';
   const data = git(['cat-file', 'blob', sha + ':' + file],
-    `Cannot read ${file} at the ${label.toLowerCase()} commit. Check the path and the 32 MiB limit.`);
+    `Cannot read ${file} at the ${label.toLowerCase()} commit. Check the path and the 32 MiB limit.` + hint);
   return parse(data, label + ' lockfile');
 }
 
@@ -66,17 +67,24 @@ function stagedLock(file) {
   return parse(data, 'Staged lockfile');
 }
 
-export function fromGit(ref, path, { staged, at, explore } = {}) {
+// A historical path need not exist on disk. Resolve both names from the
+// caller's directory, then pass Git a path relative to the repository root.
+function gitPath(root, path, label) {
+  const rel = relative(root, path);
+  if (!rel || outside(rel)) throw new Error(`Choose a ${label} inside the Git repository.`);
+  return rel.split(sep).join('/');
+}
+
+export function fromGit(ref, path, { staged, at, explore, basePath } = {}) {
   // Strip Git's line ending without trimming spaces from the directory name.
   const root = git(['rev-parse', '--show-toplevel'],
     'Run inside a Git repository or supply local files.').replace(/\r?\n$/, '');
-  const rel = relative(root, path);
-  if (!rel || outside(rel)) throw new Error('Choose a lockfile inside the Git repository.');
-  const file = rel.split(sep).join('/');
+  const file = gitPath(root, path, 'lockfile');
+  const oldFile = basePath === undefined ? file : gitPath(root, basePath, 'file for --base-path');
   const target = staged ? stagedLock(file)
     : at !== undefined ? committedLock(at, file, 'Target')
     : workingLock(root, path);
-  return explore ? [target] : [committedLock(ref, file, 'Base'), target];
+  return explore ? [target] : [committedLock(ref, oldFile, 'Base'), target];
 }
 
 export function demo() {

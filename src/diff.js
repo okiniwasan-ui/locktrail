@@ -112,9 +112,28 @@ function priority(change) {
 }
 const compareStrings = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
+// Requests may contain private registry URLs, credentials or local paths.
+// Only pass simple numeric version expressions through to public reports.
+function displayRange(spec) {
+  return spec.length <= 120 && /^[0-9vXx.*~^<>=| -]+$/.test(spec) ? spec : null;
+}
+
 export function compare(beforeLock, afterLock) {
-  const before = graph(beforeLock);
-  const after = graph(afterLock);
+  const requests = new Map();
+  const requestChanges = [];
+  const before = graph(beforeLock, (parent, name, kind, spec, node) => {
+    requests.set(JSON.stringify([parent, name, kind]), { spec, node });
+  });
+  const after = graph(afterLock, (parent, name, kind, spec, node) => {
+    const old = requests.get(JSON.stringify([parent, name, kind]));
+    if (!old || old.spec === spec || old.node.path !== node.path || identity(old.node) !== identity(node)) return;
+    requestChanges.push({
+      parent, name, kind, path: node.path, version: node.info.version,
+      ...(node.info.name && node.info.name !== name && { package: node.info.name }),
+      before: displayRange(old.spec), after: displayRange(spec),
+    });
+  });
+  requestChanges.sort((a, b) => compareStrings(a.parent, b.parent) || compareStrings(a.name, b.name));
   const changes = [];
   const remaining = new Map();
   const totals = { added: 0, updated: 0, removed: 0, moved: 0, metadata: 0, flagged: 0 };
@@ -151,7 +170,8 @@ export function compare(beforeLock, afterLock) {
   }
   changes.sort((a, b) => priority(a) - priority(b) || compareStrings(a.name, b.name) ||
     compareStrings((a.after || a.before).path, (b.after || b.before).path));
-  return { schemaVersion: 1, mode: 'compare', before: before.project, after: after.project, totals, changes };
+  return { schemaVersion: 1, mode: 'compare', before: before.project, after: after.project, totals, changes,
+    ...(requestChanges.length > 0 && { requestChanges }) };
 }
 
 export function scopeOf(entry) {

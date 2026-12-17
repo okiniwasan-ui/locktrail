@@ -315,3 +315,24 @@ test('Git root paths retain trailing spaces', { skip: process.platform === 'win3
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /No dependency changes/);
 });
+
+test('a staged pin survives JSON, HTML and Markdown without tripping installation policies', t => {
+  const { sub } = repo(t);
+  const [base] = demo();
+  const file = join(sub, 'package-lock.json');
+  base.packages[''].dependencies['tiny-router'] = '1.1.0';
+  writeFileSync(file, JSON.stringify(base));
+  execFileSync('git', ['add', 'package-lock.json'], { cwd: sub });
+  writeFileSync(file, '{}');
+  const run = format => {
+    const result = invoke(['--staged', '--fail-on', 'any', '-f', format], sub);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const json = JSON.parse(run('json'));
+  assert.equal(json.changes.length, 0);
+  assert.equal(json.requestChanges[0].name, 'tiny-router');
+  assert.match(run('markdown'), /\^1\.1\.0 → 1\.1\.0/);
+  const data = JSON.parse(run('html').match(/type="application\/json">([\s\S]+?)<\/script>/)[1]);
+  assert.deepEqual(data.report, json);
+});

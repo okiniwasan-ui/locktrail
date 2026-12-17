@@ -42,7 +42,7 @@ function declarations(info, includeDev) {
     if (!record(info[field])) throw new Error(`Invalid ${field} map in lockfile.`);
     for (const key of Object.keys(info[field])) {
       if (typeof info[field][key] !== 'string') throw new Error(`Invalid entry in ${field}.`);
-      deps.set(key, kind);
+      deps.set(key, { kind, spec: info[field][key] });
     }
   }
   return deps;
@@ -98,7 +98,7 @@ function workspaceMatch(patterns, path) {
   return include;
 }
 
-export function graph(lock) {
+export function graph(lock, onRequest) {
   validate(lock);
   const root = lock.packages[''];
   const nodes = new Map();
@@ -132,7 +132,8 @@ export function graph(lock) {
   // file: library's own development tools. Workspaces are project roots.
   const unresolved = [];
   function connect(parent, info) {
-    for (const [name, kind] of declarations(info, !parent || parent.workspace)) {
+    const project = !parent || parent.workspace;
+    for (const [name, { kind, spec }] of declarations(info, project)) {
       // An installed package's peer is supplied beside it or above it.
       // A private dependency inside that package cannot provide its peer.
       const from = parent?.path || '';
@@ -145,6 +146,9 @@ export function graph(lock) {
         continue;
       }
       if (child === parent) continue;
+      if (onRequest && project && !child.local && child.info.version) {
+        onRequest(from, name, kind, spec.trim(), child);
+      }
       if (parent) child.parents.push({ parent, kind, name });
       else if (!child.starts.some(start => start.name === name)) {
         // An explicit dependency on a linked workspace keeps its workspace edge.

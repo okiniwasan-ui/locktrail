@@ -99,6 +99,12 @@
         </select>
         <span id="conditions"></span><button class="link" id="clear">Clear all</button>
       </div>
+      <details id="requests" hidden>
+        <summary></summary>
+        <p>The project or a workspace changed what it asks npm for. These copies stayed at the same version and location.</p>
+        <ul></ul>
+        <button hidden>Show more requests</button>
+      </details>
       <button id="previous" hidden aria-controls="list"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span></span><svg class="icon" aria-hidden="true"><use href="#arrow-icon"/></svg></button>
       <div class="columns"><span>Package</span><span>Version</span><span id="last-col">Change</span></div>
       <div id="list" role="group" aria-label="Package results"></div>
@@ -154,6 +160,7 @@
   <h3>What changed after an update?</h3>
   <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
   <p>To check a partial update, choose <b>Filters → Review → Previous version remains</b>. Select a change to see the exact version’s copy count across both files. Trace the remaining copies to see which packages still request them.</p>
+  <p><b>Changed requests</b> appear above the installation list. For example, <code>^1.1.0 → 1.1.0</code> pins the version for future installs even if the current copy stays the same. Locktrail hides complex requests to keep private sources out of reports.</p>
   <h3>What deserves a second look?</h3>
   <p><b>Flagged</b> highlights new install scripts, major version changes, downgrades, changed alias targets and changes to a source at the same version. A flag alone doesn’t tell you whether a package is safe.</p>
   <p>Press <kbd>/</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to move through rows and <kbd>Esc</kbd> to clear a search or close a dialog.</p>

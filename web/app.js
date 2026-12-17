@@ -1,6 +1,6 @@
-import { clean, diagnostics, lockfileLabels, notes, versions, versionText } from '../src/format.js';
+import { clean, diagnostics, lockfileLabels, notes, requestDelta, requestLabel, versions, versionText } from '../src/format.js';
 import { packageQuery } from '../src/query.js';
-import { categories, filterRows, initialSide, rowsFor, statusLabel } from './view.js';
+import { categories, filterRequests, filterRows, initialSide, rowsFor, statusLabel } from './view.js';
 import { $, el, press, symbol } from './dom.js';
 import { setupPicker, setupExports } from './files.js';
 import { renderDetail } from './detail.js';
@@ -14,6 +14,7 @@ const options = ['usage', 'scope', 'reason', 'sort'];
 let report;
 let rows;
 let filtered;
+let requests;
 let currentFile;
 let alternate;
 let original;
@@ -35,7 +36,7 @@ function rememberView() {
   });
 }
 
-setupExports(() => ({ visible: filtered, report, sample: original && seed.sample, alternate }));
+setupExports(() => ({ visible: filtered, requests, report, sample: original && seed.sample, alternate }));
 const openPicker = setupPicker((next, file, focus) => {
   const previous = currentFile === file && report.mode !== next.mode ? report : null;
   if (previous) rememberView();
@@ -70,6 +71,36 @@ function describeProject() {
     alerts.append(details);
   }
   if (a && a.name !== b.name) alerts.append(el('p', '', 'Project names differ. Check that both files belong to the same project.'));
+}
+
+function showRequests(entries, query) {
+  const box = $('#requests');
+  const list = $('#requests ul');
+  const more = $('#requests button');
+  list.replaceChildren();
+  more.onclick = null;
+  box.hidden = !entries.length;
+  box.open = entries.length > 0 && (!rows.length || Boolean(query));
+  if (!entries.length) return;
+  $('#requests summary').textContent = requestLabel(entries.length);
+  function appendPage() {
+    const start = list.childElementCount;
+    for (const r of entries.slice(start, start + pageSize)) {
+      const li = el('li');
+      const name = el('div');
+      const label = r.package ? r.name + ' → ' + r.package : r.name;
+      name.append(el('strong', '', label), el('small', '', (r.parent || 'Project') + ' · ' + r.kind));
+      li.append(name, el('code', '', requestDelta(r)), el('span', '', 'Locked at ' + r.version));
+      list.append(li);
+    }
+    more.hidden = list.childElementCount === entries.length;
+    if (start) {
+      list.children[start].tabIndex = -1;
+      list.children[start].focus();
+    }
+  }
+  more.onclick = appendPage;
+  appendPage();
 }
 
 function groupButtons() {
@@ -132,6 +163,7 @@ function reset(next, isOriginal, file = null, other = null, focus) {
   press($('#explore'), inventory);
   press($('#compare'), !inventory);
   describeProject();
+  $('#groups').hidden = $('#filters').hidden = !rows.length;
   groupButtons();
   const state = focus || views.get(next) || {};
   if (!state.path && original && !inventory && $('#story')?.dataset.start) {
@@ -177,8 +209,13 @@ function filter(state = {}) {
   $('#previous').hidden = !retainedChanges || !$('#active').hidden;
   if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
   filtered = filterRows(rows, settings);
+  requests = filterRequests(report, settings);
+  showRequests(requests, query);
+  const onlyRequests = requests.length > 0 && !filtered.length;
+  $('.board').classList.toggle('requests-only', onlyRequests);
+  $('#dock').hidden = $('.columns').hidden = onlyRequests;
   if (versioned) active.unshift('Exact version');
-  $('#conditions').textContent = [`${filtered.length} of ${rows.length}`, ...active].join(' · ');
+  $('#conditions').textContent = [`${filtered.length} of ${rows.length}` + (requests.length ? ' install changes' : ''), ...active].join(' · ');
   const restored = state.path && filtered.find(row => (row.after || row.before).path === state.path);
   if (restored) selected = restored;
   else if (query || !filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
@@ -191,7 +228,7 @@ function filter(state = {}) {
 
 function emptyState() {
   const box = el('div', 'empty');
-  const hasFilters = rows.length > 0;
+  const hasFilters = rows.length > 0 || Boolean(report.requestChanges?.length);
   const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
   const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'
       : 'Compare only shows changes. Look in Explore for unchanged packages.')
@@ -261,12 +298,14 @@ function listRows() {
   const start = page * pageSize;
   filtered.slice(start, start + pageSize).forEach((row, offset) =>
     list.append(rowElement(row, start + offset)));
-  if (!filtered.length) list.append(emptyState());
+  if (!filtered.length && !requests.length) list.append(emptyState());
   list.scrollTop = 0;
   const count = filtered.length;
   const range = count > pageSize ? `${start + 1}–${Math.min(count, start + pageSize)} of ` : '';
   const noun = inventory ? 'installation' : 'change';
-  $('#count').textContent = `${range}${count} ${noun}${count === 1 ? '' : 's'}`;
+  $('#count').textContent = requests.length
+    ? `${range}${count} install change${count === 1 ? '' : 's'} · ${requests.length} request edit${requests.length === 1 ? '' : 's'}`
+    : `${range}${count} ${noun}${count === 1 ? '' : 's'}`;
   $('#pages').hidden = count <= pageSize;
   $('#page').textContent = `${page + 1} / ${Math.ceil(count / pageSize)}`;
   $('#prev').disabled = page === 0;

@@ -141,15 +141,17 @@ export function setupExports(current) {
   data.textContent = '';
   const dialog = $('#exports');
   $('#export').onclick = () => {
-    const { visible, report } = current();
+    const { visible, report, requests } = current();
     const total = (report.packages || report.changes).length;
-    $('#export-scope').textContent = `Markdown · ${visible.length} of ${total} rows in the current view`;
-    $('#copy').disabled = $('#md').disabled = !visible.length && total > 0;
+    const edits = report.requestChanges?.length;
+    const extra = edits ? ` · ${requests.length} of ${edits} request edit${edits === 1 ? '' : 's'}` : '';
+    $('#export-scope').textContent = `Markdown · ${visible.length} of ${total} ${edits ? 'installation rows' : 'rows in the current view'}` + extra;
+    $('#copy').disabled = $('#md').disabled = !visible.length && !requests.length && Boolean(total || edits);
     dialog.showModal();
   };
   for (const action of ['copy', 'md', 'json', 'offline']) {
     $('#' + action).onclick = () => {
-      const { visible, report, sample, alternate } = current();
+      const { visible, report, requests, sample, alternate } = current();
       dialog.close();
       if (action === 'offline') {
         const story = shell.querySelector('#story');
@@ -161,7 +163,7 @@ export function setupExports(current) {
         download(JSON.stringify(report, null, 2) + '\n', 'locktrail.json', 'application/json');
       } else {
         const save = action === 'copy' ? copyOrSave : download;
-        save(viewMarkdown(report, visible), 'locktrail.md', 'text/markdown');
+        save(viewMarkdown(report, visible, requests), 'locktrail.md', 'text/markdown');
       }
     };
   }

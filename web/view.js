@@ -23,7 +23,7 @@ export function categories(report) {
     ].filter(([key, , count]) => key !== 'untraced' || count);
   }
   return [
-    ['all', 'All changes', report.changes.length, 'layers'],
+    ['all', report.requestChanges?.length ? 'Install changes' : 'All changes', report.changes.length, 'layers'],
     ['added', 'Added', t.added, 'plus'],
     ['updated', 'Updated', t.updated, 'update'],
     ['removed', 'Removed', t.removed, 'minus'],
@@ -141,12 +141,29 @@ export function explainPath(item, past = false, chosen) {
   return clean(`This ${verb} ${reason} of ${parent.name}.` + other);
 }
 
-export function viewMarkdown(report, visible) {
+// Installation filters do not apply to edits that kept the same version.
+export function filterRequests(report, { query = '', match = '', group = 'all', usage, scope, reason } = {}) {
+  if (!report.requestChanges || group !== 'all' || usage || scope || reason) return [];
+  const q = packageQuery(query);
+  if (!q.name) return report.requestChanges;
+  return report.requestChanges.filter(r => {
+    const target = r.package || r.name;
+    if (match || q.version) return matchesPackage({ ...r, package: target }, q, match === 'target');
+    return [r.name, target, r.parent, r.path, r.version, r.before, r.after]
+      .some(value => value?.toLowerCase().includes(q.name));
+  });
+}
+
+export function viewMarkdown(report, visible, requests) {
   const all = report.packages || report.changes;
   const subset = report.mode === 'explore'
     ? { packages: visible.map(row => row.after) }
     : { changes: visible };
-  const note = visible.length === all.length ? ''
-    : `**Filtered list · ${visible.length} of ${all.length} rows. Counts cover the full report.**\n\n`;
-  return note + markdown({ ...report, ...subset });
+  const requestChanges = requests ?? (visible.length === all.length ? report.requestChanges : []);
+  const total = report.requestChanges?.length || 0;
+  const count = requestChanges?.length || 0;
+  const edits = total ? ` · ${count} of ${total} request edit${total === 1 ? '' : 's'}` : '';
+  const note = visible.length === all.length && total === count ? ''
+    : `**Filtered list · ${visible.length} of ${all.length} ${total ? 'installation rows' : 'rows'}${edits}. Counts cover the full report.**\n\n`;
+  return note + markdown({ ...report, ...subset, requestChanges });
 }

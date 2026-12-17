@@ -6,7 +6,7 @@
     "": {
       "name": "paperplane",
       "version": "1.8.0",
-      "dependencies": { "@folio/export": "^4.0.0", "@folio/preview": "^2.9.0", "tiny-router": "^1.1.0" },
+      "dependencies": { "@folio/export": "^4.0.0", "@folio/preview": "^2.9.0", "tiny-router": "1.1.0" },
       "devDependencies": { "test-pilot": "^4.6.1" }
     },
     "node_modules/@folio/export": {

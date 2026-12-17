@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vG4dygEllt7E1vWAMW4uScbV3+9pqngIsYg2xuvEcsM='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aMX6farhzZgJGLZVmfCuEQ/tqZ05HNn41s/CVmWxw18='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locktrail · npm dependency review</title>
 <style>:root {
@@ -73,6 +73,21 @@ h1 { font-size: clamp(28px, 2.65vw, 35px); line-height: 1.2; letter-spacing: -1.
 #warnings details p { font: 12px/1.5 var(--mono); margin-top: 5px; overflow-wrap: anywhere; }
 .panel { background: white; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 4px #1a311b05; overflow: hidden; min-width: 0; }
 #groups { display: flex; margin-bottom: 20px; padding: 5px; }
+#requests { font-size: 14px; overflow-wrap: anywhere; }
+.board.requests-only { grid-template-columns: minmax(0, 1fr); }
+#requests summary { padding: 12px 16px; background: #eef5ff; color: #234f88; cursor: pointer; font-weight: 600; }
+#requests summary:focus-visible { outline-offset: -3px; }
+#requests p { padding: 12px 16px; color: var(--muted); }
+#requests ul { padding: 0; margin: 0; list-style: none; }
+#requests li { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+#requests small { display: block; color: var(--muted); font-size: 13px; }
+#requests code { font-size: 13px; }
+#requests span { text-align: right; color: var(--green); }
+#requests button { margin: 12px 16px; min-height: 44px; }
+@media (max-width: 650px) {
+  #requests li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #requests span { text-align: left; font-size: 13px; }
+}
 .metric { color: #45594e; position: relative; flex: 1; min-width: 0; min-height: 61px; padding: 10px clamp(10px, 1.4vw, 22px); border: 0; border-radius: 10px; }
 .metric + .metric::before { content: ''; position: absolute; left: 0; height: 43%; border-left: 1px solid var(--line); }
 .metric[aria-pressed=true]::before, .metric[aria-pressed=true] + .metric::before { display: none; }
@@ -481,6 +496,12 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
         </select>
         <span id="conditions"></span><button class="link" id="clear">Clear all</button>
       </div>
+      <details id="requests" hidden>
+        <summary></summary>
+        <p>The project or a workspace changed what it asks npm for. These copies stayed at the same version and location.</p>
+        <ul></ul>
+        <button hidden>Show more requests</button>
+      </details>
       <button id="previous" hidden aria-controls="list"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span></span><svg class="icon" aria-hidden="true"><use href="#arrow-icon"/></svg></button>
       <div class="columns"><span>Package</span><span>Version</span><span id="last-col">Change</span></div>
       <div id="list" role="group" aria-label="Package results"></div>
@@ -536,6 +557,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
   <h3>What changed after an update?</h3>
   <p>Choose <b>Compare two files</b> in Open files. Put the older lockfile in Before and the newer one in After. <b>Removed</b> refers to one installed copy. Open its row to check whether others remain.</p>
   <p>To check a partial update, choose <b>Filters → Review → Previous version remains</b>. Select a change to see the exact version’s copy count across both files. Trace the remaining copies to see which packages still request them.</p>
+  <p><b>Changed requests</b> appear above the installation list. For example, <code>^1.1.0 → 1.1.0</code> pins the version for future installs even if the current copy stays the same. Locktrail hides complex requests to keep private sources out of reports.</p>
   <h3>What deserves a second look?</h3>
   <p><b>Flagged</b> highlights new install scripts, major version changes, downgrades, changed alias targets and changes to a source at the same version. A flag alone doesn’t tell you whether a package is safe.</p>
   <p>Press <kbd>/</kbd> to search, <kbd>↑</kbd> or <kbd>↓</kbd> to move through rows and <kbd>Esc</kbd> to clear a search or close a dialog.</p>
@@ -553,7 +575,7 @@ dialog p { margin-top: 12px; color: var(--muted); font-size: 14px; }
 </dialog>
 <div id="toast" role="status"></div>
 <noscript>Enable JavaScript to explore this offline report.</noscript>
-<script id="seed" type="application/json">{"report":{"schemaVersion":1,"mode":"compare","before":{"name":"paperplane","version":"1.7.0","count":9,"unresolved":[]},"after":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":3},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"delta":{"level":"major","direction":"upgrade"},"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"test-pilot","type":"updated","flags":["downgrade"],"fields":["version"],"delta":{"level":"patch","direction":"downgrade"},"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"old-renderer","path":"node_modules/old-renderer","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null,"previousVersion":{"before":1,"after":0,"unknown":0},"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"mock-clock","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null,"previousVersion":{"before":1,"after":0,"unknown":0},"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"svg-paths","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}}]},"sample":true,"alternate":{"schemaVersion":1,"mode":"explore","project":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"direct":4,"indirect":7,"untraced":0,"dev":3,"scripts":1,"multiple":2},"packages":[{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot/node_modules/color-math","name":"color-math","package":"color-math","version":"1.8.0","dev":true,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"color-math","path":"node_modules/test-pilot/node_modules/color-math","version":"1.8.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/frame-cache","name":"frame-cache","package":"frame-cache","version":"1.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"frame-cache","path":"node_modules/frame-cache","version":"1.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0},{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},{"path":"node_modules/tiny-router","name":"tiny-router","package":"tiny-router","version":"1.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"tiny-router","path":"node_modules/tiny-router","version":"1.1.0","kind":"runtime"}]],"omitted":0}]},"focus":""}</script>
+<script id="seed" type="application/json">{"report":{"schemaVersion":1,"mode":"compare","before":{"name":"paperplane","version":"1.7.0","count":9,"unresolved":[]},"after":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"added":4,"updated":4,"removed":2,"moved":0,"metadata":0,"flagged":3},"changes":[{"name":"pixel-engine","type":"added","flags":["script"],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0}},{"name":"@folio/export","type":"updated","flags":["major"],"fields":["version"],"delta":{"level":"major","direction":"upgrade"},"before":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"3.4.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"test-pilot","type":"updated","flags":["downgrade"],"fields":["version"],"delta":{"level":"patch","direction":"downgrade"},"before":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.2","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.2","kind":"dev"}]],"omitted":0},"after":{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"@folio/preview","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.8.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"color-math","type":"updated","flags":[],"fields":["version"],"delta":{"level":"minor","direction":"upgrade"},"before":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.8.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.0.0","kind":"runtime"}]],"omitted":0},"after":{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},"previousVersion":{"before":1,"after":0,"unknown":0}},{"name":"image-core","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0}},{"name":"line-breaks","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/line-breaks","name":"line-breaks","package":"line-breaks","version":"1.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"old-renderer","path":"node_modules/old-renderer","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"},{"name":"line-breaks","path":"node_modules/line-breaks","version":"1.0.0","kind":"runtime"}]],"omitted":0},"after":null,"previousVersion":{"before":1,"after":0,"unknown":0},"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"mock-clock","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0}},{"name":"old-renderer","type":"removed","flags":[],"fields":[],"delta":null,"before":{"path":"node_modules/old-renderer","name":"old-renderer","package":"old-renderer","version":"1.2.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"3.4.1","kind":"runtime"},{"name":"old-renderer","path":"node_modules/old-renderer","version":"1.2.0","kind":"runtime"}]],"omitted":0},"after":null,"previousVersion":{"before":1,"after":0,"unknown":0},"remaining":{"count":0,"unknown":0,"versionCount":0,"versions":[]}},{"name":"svg-paths","type":"added","flags":[],"fields":[],"delta":null,"before":null,"after":{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0}}],"requestChanges":[{"parent":"","name":"tiny-router","kind":"runtime","path":"node_modules/tiny-router","version":"1.1.0","before":"^1.1.0","after":"1.1.0"}]},"sample":true,"alternate":{"schemaVersion":1,"mode":"explore","project":{"name":"paperplane","version":"1.8.0","count":11,"unresolved":[]},"totals":{"direct":4,"indirect":7,"untraced":0,"dev":3,"scripts":1,"multiple":2},"packages":[{"path":"node_modules/@folio/export","name":"@folio/export","package":"@folio/export","version":"4.0.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/@folio/preview","name":"@folio/preview","package":"@folio/preview","version":"2.9.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/color-math","name":"color-math","package":"color-math","version":"2.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"color-math","path":"node_modules/color-math","version":"2.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot/node_modules/color-math","name":"color-math","package":"color-math","version":"1.8.0","dev":true,"optional":false,"devOptional":false,"versionCount":2,"copyCount":2,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"color-math","path":"node_modules/test-pilot/node_modules/color-math","version":"1.8.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/frame-cache","name":"frame-cache","package":"frame-cache","version":"1.3.1","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"frame-cache","path":"node_modules/frame-cache","version":"1.3.1","kind":"runtime"}]],"omitted":0},{"path":"node_modules/image-core","name":"image-core","package":"image-core","version":"3.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"@folio/export","path":"node_modules/@folio/export","kind":"runtime"},{"name":"@folio/preview","path":"node_modules/@folio/preview","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/mock-clock","name":"mock-clock","package":"mock-clock","version":"1.2.0","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"test-pilot","path":"node_modules/test-pilot","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"},{"name":"mock-clock","path":"node_modules/mock-clock","version":"1.2.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/pixel-engine","name":"pixel-engine","package":"pixel-engine","version":"1.0.2","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":true,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"pixel-engine","path":"node_modules/pixel-engine","version":"1.0.2","kind":"runtime"}]],"omitted":0},{"path":"node_modules/svg-paths","name":"svg-paths","package":"svg-paths","version":"1.5.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":"image-core","path":"node_modules/image-core","kind":"runtime"}],"script":false,"direct":false,"trails":[[{"name":"@folio/export","path":"node_modules/@folio/export","version":"4.0.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}],[{"name":"@folio/preview","path":"node_modules/@folio/preview","version":"2.9.0","kind":"runtime"},{"name":"image-core","path":"node_modules/image-core","version":"3.1.0","kind":"runtime"},{"name":"svg-paths","path":"node_modules/svg-paths","version":"1.5.0","kind":"runtime"}]],"omitted":0},{"path":"node_modules/test-pilot","name":"test-pilot","package":"test-pilot","version":"4.6.1","dev":true,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"dev"}],"script":false,"direct":true,"trails":[[{"name":"test-pilot","path":"node_modules/test-pilot","version":"4.6.1","kind":"dev"}]],"omitted":0},{"path":"node_modules/tiny-router","name":"tiny-router","package":"tiny-router","version":"1.1.0","dev":false,"optional":false,"devOptional":false,"versionCount":1,"copyCount":1,"parents":[{"name":null,"path":"","kind":"runtime"}],"script":false,"direct":true,"trails":[[{"name":"tiny-router","path":"node_modules/tiny-router","version":"1.1.0","kind":"runtime"}]],"omitted":0}]},"focus":""}</script>
 <script>(() => {
 'use strict';
 // Edges follow the installed tree, so a hoisted package can have several parents.
@@ -600,7 +622,7 @@ function declarations(info, includeDev) {
     if (!record(info[field])) throw new Error(`Invalid ${field} map in lockfile.`);
     for (const key of Object.keys(info[field])) {
       if (typeof info[field][key] !== 'string') throw new Error(`Invalid entry in ${field}.`);
-      deps.set(key, kind);
+      deps.set(key, { kind, spec: info[field][key] });
     }
   }
   return deps;
@@ -656,7 +678,7 @@ function workspaceMatch(patterns, path) {
   return include;
 }
 
-function graph(lock) {
+function graph(lock, onRequest) {
   validate(lock);
   const root = lock.packages[''];
   const nodes = new Map();
@@ -690,7 +712,8 @@ function graph(lock) {
   // file: library's own development tools. Workspaces are project roots.
   const unresolved = [];
   function connect(parent, info) {
-    for (const [name, kind] of declarations(info, !parent || parent.workspace)) {
+    const project = !parent || parent.workspace;
+    for (const [name, { kind, spec }] of declarations(info, project)) {
       // An installed package's peer is supplied beside it or above it.
       // A private dependency inside that package cannot provide its peer.
       const from = parent?.path || '';
@@ -703,6 +726,9 @@ function graph(lock) {
         continue;
       }
       if (child === parent) continue;
+      if (onRequest && project && !child.local && child.info.version) {
+        onRequest(from, name, kind, spec.trim(), child);
+      }
       if (parent) child.parents.push({ parent, kind, name });
       else if (!child.starts.some(start => start.name === name)) {
         // An explicit dependency on a linked workspace keeps its workspace edge.
@@ -971,9 +997,28 @@ function priority(change) {
 }
 const compareStrings = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
+// Requests may contain private registry URLs, credentials or local paths.
+// Only pass simple numeric version expressions through to public reports.
+function displayRange(spec) {
+  return spec.length <= 120 && /^[0-9vXx.*~^<>=| -]+$/.test(spec) ? spec : null;
+}
+
 function compare(beforeLock, afterLock) {
-  const before = graph(beforeLock);
-  const after = graph(afterLock);
+  const requests = new Map();
+  const requestChanges = [];
+  const before = graph(beforeLock, (parent, name, kind, spec, node) => {
+    requests.set(JSON.stringify([parent, name, kind]), { spec, node });
+  });
+  const after = graph(afterLock, (parent, name, kind, spec, node) => {
+    const old = requests.get(JSON.stringify([parent, name, kind]));
+    if (!old || old.spec === spec || old.node.path !== node.path || identity(old.node) !== identity(node)) return;
+    requestChanges.push({
+      parent, name, kind, path: node.path, version: node.info.version,
+      ...(node.info.name && node.info.name !== name && { package: node.info.name }),
+      before: displayRange(old.spec), after: displayRange(spec),
+    });
+  });
+  requestChanges.sort((a, b) => compareStrings(a.parent, b.parent) || compareStrings(a.name, b.name));
   const changes = [];
   const remaining = new Map();
   const totals = { added: 0, updated: 0, removed: 0, moved: 0, metadata: 0, flagged: 0 };
@@ -1010,7 +1055,8 @@ function compare(beforeLock, afterLock) {
   }
   changes.sort((a, b) => priority(a) - priority(b) || compareStrings(a.name, b.name) ||
     compareStrings((a.after || a.before).path, (b.after || b.before).path));
-  return { schemaVersion: 1, mode: 'compare', before: before.project, after: after.project, totals, changes };
+  return { schemaVersion: 1, mode: 'compare', before: before.project, after: after.project, totals, changes,
+    ...(requestChanges.length > 0 && { requestChanges }) };
 }
 
 function scopeOf(entry) {
@@ -1227,7 +1273,32 @@ function moreLines(report, limit) {
     ? [`Showing ${limit} of ${count} ${what}. Totals include all ${what}.`] : [];
 }
 
+function requestLabel(count) {
+  return `${count} request${count === 1 ? '' : 's'} changed · Same locked ${count === 1 ? 'version' : 'versions'}`;
+}
+
+function requestDelta({ before, after }) {
+  if (before === null && after === null) return 'Request changed (values hidden)';
+  return (before ?? 'hidden') + ' → ' + (after ?? 'hidden');
+}
+
+function requestLines(report, limit, md = false) {
+  const entries = report.requestChanges;
+  if (!entries?.length) return [];
+  const shown = entries.slice(0, Math.max(0, limit - report.changes.length));
+  const lines = ['', (md ? '### ' : '') + requestLabel(entries.length), ''];
+  for (const r of shown) {
+    const label = r.package ? r.name + ' → ' + r.package : r.name;
+    const value = `${r.parent || 'Project'} [${r.kind}] · ${label} · ${requestDelta(r)} · locked ${r.version}`;
+    lines.push(md ? '- ' + inline(value) : '  ' + clean(value));
+  }
+  if (shown.length < entries.length) lines.push(`Showing ${shown.length} of ${entries.length} request edits.`);
+  return lines;
+}
+
 function emptyText(report) {
+  if (report.requestChanges?.length) return Object.values(report.totals).some(Boolean)
+    ? 'No installation changes in this selection.' : 'No installation changes detected.';
   if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
   return report.mode === 'explore' ? 'No package installations found.' : 'No dependency changes detected.';
 }
@@ -1247,7 +1318,7 @@ function text(report, limit = Infinity) {
     if (previousPath) lines.push(`  ${clean(previousPath)} → ${clean(item.path)}`);
     else if (item.path !== 'node_modules/' + item.name) lines.push('  ' + clean(item.path));
   }
-  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows), requestLines(report, limit)).join('\n') + '\n';
 }
 
 // Inline code prevents package names from becoming @mentions, links or HTML.
@@ -1261,7 +1332,7 @@ function markdown(report, limit = Infinity) {
   const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
   if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
-  if (!rows.length) return [...lines, emptyText(report), ''].join('\n');
+  if (!rows.length) return [...lines, emptyText(report), ...requestLines(report, limit, true), ''].join('\n');
   lines.push(`| ${inventory ? 'Scope' : 'Change'} | Package | Version | Route from project | Review |`,
     '|---|---|---|---|---|');
   for (const { type, item, version, previousPath, details, lines: routes } of rows) {
@@ -1272,7 +1343,7 @@ function markdown(report, limit = Infinity) {
   }
   lines.push('');
   if (!inventory) lines.push('Routes use the new lockfile, or the old one for removals.');
-  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows), requestLines(report, limit, true)).join('\n') + '\n';
 }
 
 
@@ -1300,7 +1371,7 @@ function categories(report) {
     ].filter(([key, , count]) => key !== 'untraced' || count);
   }
   return [
-    ['all', 'All changes', report.changes.length, 'layers'],
+    ['all', report.requestChanges?.length ? 'Install changes' : 'All changes', report.changes.length, 'layers'],
     ['added', 'Added', t.added, 'plus'],
     ['updated', 'Updated', t.updated, 'update'],
     ['removed', 'Removed', t.removed, 'minus'],
@@ -1418,14 +1489,31 @@ function explainPath(item, past = false, chosen) {
   return clean(`This ${verb} ${reason} of ${parent.name}.` + other);
 }
 
-function viewMarkdown(report, visible) {
+// Installation filters do not apply to edits that kept the same version.
+function filterRequests(report, { query = '', match = '', group = 'all', usage, scope, reason } = {}) {
+  if (!report.requestChanges || group !== 'all' || usage || scope || reason) return [];
+  const q = packageQuery(query);
+  if (!q.name) return report.requestChanges;
+  return report.requestChanges.filter(r => {
+    const target = r.package || r.name;
+    if (match || q.version) return matchesPackage({ ...r, package: target }, q, match === 'target');
+    return [r.name, target, r.parent, r.path, r.version, r.before, r.after]
+      .some(value => value?.toLowerCase().includes(q.name));
+  });
+}
+
+function viewMarkdown(report, visible, requests) {
   const all = report.packages || report.changes;
   const subset = report.mode === 'explore'
     ? { packages: visible.map(row => row.after) }
     : { changes: visible };
-  const note = visible.length === all.length ? ''
-    : `**Filtered list · ${visible.length} of ${all.length} rows. Counts cover the full report.**\n\n`;
-  return note + markdown({ ...report, ...subset });
+  const requestChanges = requests ?? (visible.length === all.length ? report.requestChanges : []);
+  const total = report.requestChanges?.length || 0;
+  const count = requestChanges?.length || 0;
+  const edits = total ? ` · ${count} of ${total} request edit${total === 1 ? '' : 's'}` : '';
+  const note = visible.length === all.length && total === count ? ''
+    : `**Filtered list · ${visible.length} of ${all.length} ${total ? 'installation rows' : 'rows'}${edits}. Counts cover the full report.**\n\n`;
+  return note + markdown({ ...report, ...subset, requestChanges });
 }
 
 
@@ -1876,15 +1964,17 @@ function setupExports(current) {
   data.textContent = '';
   const dialog = $('#exports');
   $('#export').onclick = () => {
-    const { visible, report } = current();
+    const { visible, report, requests } = current();
     const total = (report.packages || report.changes).length;
-    $('#export-scope').textContent = `Markdown · ${visible.length} of ${total} rows in the current view`;
-    $('#copy').disabled = $('#md').disabled = !visible.length && total > 0;
+    const edits = report.requestChanges?.length;
+    const extra = edits ? ` · ${requests.length} of ${edits} request edit${edits === 1 ? '' : 's'}` : '';
+    $('#export-scope').textContent = `Markdown · ${visible.length} of ${total} ${edits ? 'installation rows' : 'rows in the current view'}` + extra;
+    $('#copy').disabled = $('#md').disabled = !visible.length && !requests.length && Boolean(total || edits);
     dialog.showModal();
   };
   for (const action of ['copy', 'md', 'json', 'offline']) {
     $('#' + action).onclick = () => {
-      const { visible, report, sample, alternate } = current();
+      const { visible, report, requests, sample, alternate } = current();
       dialog.close();
       if (action === 'offline') {
         const story = shell.querySelector('#story');
@@ -1896,7 +1986,7 @@ function setupExports(current) {
         download(JSON.stringify(report, null, 2) + '\n', 'locktrail.json', 'application/json');
       } else {
         const save = action === 'copy' ? copyOrSave : download;
-        save(viewMarkdown(report, visible), 'locktrail.md', 'text/markdown');
+        save(viewMarkdown(report, visible, requests), 'locktrail.md', 'text/markdown');
       }
     };
   }
@@ -1918,6 +2008,7 @@ const options = ['usage', 'scope', 'reason', 'sort'];
 let report;
 let rows;
 let filtered;
+let requests;
 let currentFile;
 let alternate;
 let original;
@@ -1939,7 +2030,7 @@ function rememberView() {
   });
 }
 
-setupExports(() => ({ visible: filtered, report, sample: original && seed.sample, alternate }));
+setupExports(() => ({ visible: filtered, requests, report, sample: original && seed.sample, alternate }));
 const openPicker = setupPicker((next, file, focus) => {
   const previous = currentFile === file && report.mode !== next.mode ? report : null;
   if (previous) rememberView();
@@ -1974,6 +2065,36 @@ function describeProject() {
     alerts.append(details);
   }
   if (a && a.name !== b.name) alerts.append(el('p', '', 'Project names differ. Check that both files belong to the same project.'));
+}
+
+function showRequests(entries, query) {
+  const box = $('#requests');
+  const list = $('#requests ul');
+  const more = $('#requests button');
+  list.replaceChildren();
+  more.onclick = null;
+  box.hidden = !entries.length;
+  box.open = entries.length > 0 && (!rows.length || Boolean(query));
+  if (!entries.length) return;
+  $('#requests summary').textContent = requestLabel(entries.length);
+  function appendPage() {
+    const start = list.childElementCount;
+    for (const r of entries.slice(start, start + pageSize)) {
+      const li = el('li');
+      const name = el('div');
+      const label = r.package ? r.name + ' → ' + r.package : r.name;
+      name.append(el('strong', '', label), el('small', '', (r.parent || 'Project') + ' · ' + r.kind));
+      li.append(name, el('code', '', requestDelta(r)), el('span', '', 'Locked at ' + r.version));
+      list.append(li);
+    }
+    more.hidden = list.childElementCount === entries.length;
+    if (start) {
+      list.children[start].tabIndex = -1;
+      list.children[start].focus();
+    }
+  }
+  more.onclick = appendPage;
+  appendPage();
 }
 
 function groupButtons() {
@@ -2036,6 +2157,7 @@ function reset(next, isOriginal, file = null, other = null, focus) {
   press($('#explore'), inventory);
   press($('#compare'), !inventory);
   describeProject();
+  $('#groups').hidden = $('#filters').hidden = !rows.length;
   groupButtons();
   const state = focus || views.get(next) || {};
   if (!state.path && original && !inventory && $('#story')?.dataset.start) {
@@ -2081,8 +2203,13 @@ function filter(state = {}) {
   $('#previous').hidden = !retainedChanges || !$('#active').hidden;
   if (category !== 'all') active.unshift($('#groups [aria-pressed="true"] .metric-name').textContent);
   filtered = filterRows(rows, settings);
+  requests = filterRequests(report, settings);
+  showRequests(requests, query);
+  const onlyRequests = requests.length > 0 && !filtered.length;
+  $('.board').classList.toggle('requests-only', onlyRequests);
+  $('#dock').hidden = $('.columns').hidden = onlyRequests;
   if (versioned) active.unshift('Exact version');
-  $('#conditions').textContent = [`${filtered.length} of ${rows.length}`, ...active].join(' · ');
+  $('#conditions').textContent = [`${filtered.length} of ${rows.length}` + (requests.length ? ' install changes' : ''), ...active].join(' · ');
   const restored = state.path && filtered.find(row => (row.after || row.before).path === state.path);
   if (restored) selected = restored;
   else if (query || !filtered.slice(0, pageSize).includes(selected)) selected = filtered[0];
@@ -2095,7 +2222,7 @@ function filter(state = {}) {
 
 function emptyState() {
   const box = el('div', 'empty');
-  const hasFilters = rows.length > 0;
+  const hasFilters = rows.length > 0 || Boolean(report.requestChanges?.length);
   const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
   const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'
       : 'Compare only shows changes. Look in Explore for unchanged packages.')
@@ -2165,12 +2292,14 @@ function listRows() {
   const start = page * pageSize;
   filtered.slice(start, start + pageSize).forEach((row, offset) =>
     list.append(rowElement(row, start + offset)));
-  if (!filtered.length) list.append(emptyState());
+  if (!filtered.length && !requests.length) list.append(emptyState());
   list.scrollTop = 0;
   const count = filtered.length;
   const range = count > pageSize ? `${start + 1}–${Math.min(count, start + pageSize)} of ` : '';
   const noun = inventory ? 'installation' : 'change';
-  $('#count').textContent = `${range}${count} ${noun}${count === 1 ? '' : 's'}`;
+  $('#count').textContent = requests.length
+    ? `${range}${count} install change${count === 1 ? '' : 's'} · ${requests.length} request edit${requests.length === 1 ? '' : 's'}`
+    : `${range}${count} ${noun}${count === 1 ? '' : 's'}`;
   $('#pages').hidden = count <= pageSize;
   $('#page').textContent = `${page + 1} / ${Math.ceil(count / pageSize)}`;
   $('#prev').disabled = page === 0;

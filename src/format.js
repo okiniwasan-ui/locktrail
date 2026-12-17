@@ -171,7 +171,32 @@ function moreLines(report, limit) {
     ? [`Showing ${limit} of ${count} ${what}. Totals include all ${what}.`] : [];
 }
 
+export function requestLabel(count) {
+  return `${count} request${count === 1 ? '' : 's'} changed · Same locked ${count === 1 ? 'version' : 'versions'}`;
+}
+
+export function requestDelta({ before, after }) {
+  if (before === null && after === null) return 'Request changed (values hidden)';
+  return (before ?? 'hidden') + ' → ' + (after ?? 'hidden');
+}
+
+function requestLines(report, limit, md = false) {
+  const entries = report.requestChanges;
+  if (!entries?.length) return [];
+  const shown = entries.slice(0, Math.max(0, limit - report.changes.length));
+  const lines = ['', (md ? '### ' : '') + requestLabel(entries.length), ''];
+  for (const r of shown) {
+    const label = r.package ? r.name + ' → ' + r.package : r.name;
+    const value = `${r.parent || 'Project'} [${r.kind}] · ${label} · ${requestDelta(r)} · locked ${r.version}`;
+    lines.push(md ? '- ' + inline(value) : '  ' + clean(value));
+  }
+  if (shown.length < entries.length) lines.push(`Showing ${shown.length} of ${entries.length} request edits.`);
+  return lines;
+}
+
 function emptyText(report) {
+  if (report.requestChanges?.length) return Object.values(report.totals).some(Boolean)
+    ? 'No installation changes in this selection.' : 'No installation changes detected.';
   if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
   return report.mode === 'explore' ? 'No package installations found.' : 'No dependency changes detected.';
 }
@@ -191,7 +216,7 @@ export function text(report, limit = Infinity) {
     if (previousPath) lines.push(`  ${clean(previousPath)} → ${clean(item.path)}`);
     else if (item.path !== 'node_modules/' + item.name) lines.push('  ' + clean(item.path));
   }
-  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows), requestLines(report, limit)).join('\n') + '\n';
 }
 
 // Inline code prevents package names from becoming @mentions, links or HTML.
@@ -205,7 +230,7 @@ export function markdown(report, limit = Infinity) {
   const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
   if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
-  if (!rows.length) return [...lines, emptyText(report), ''].join('\n');
+  if (!rows.length) return [...lines, emptyText(report), ...requestLines(report, limit, true), ''].join('\n');
   lines.push(`| ${inventory ? 'Scope' : 'Change'} | Package | Version | Route from project | Review |`,
     '|---|---|---|---|---|');
   for (const { type, item, version, previousPath, details, lines: routes } of rows) {
@@ -216,5 +241,5 @@ export function markdown(report, limit = Infinity) {
   }
   lines.push('');
   if (!inventory) lines.push('Routes use the new lockfile, or the old one for removals.');
-  return lines.concat(moreLines(report, limit), bundleNotes(rows)).join('\n') + '\n';
+  return lines.concat(moreLines(report, limit), bundleNotes(rows), requestLines(report, limit, true)).join('\n') + '\n';
 }

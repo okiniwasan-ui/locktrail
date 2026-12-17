@@ -41,6 +41,7 @@ Choose `before.json` under **Before** and your working `package-lock.json` under
 | Why is a package here? | **Explore one file** and select a package. The diagram starts with a direct dependency or workspace. |
 | Do we use more than one version? | **Multi-version** shows all installations of packages with at least two distinct known versions. Expand the version list to jump between copies. |
 | What did this update change? | **Compare two files** with the older file under **Before**. Use the swap button to reverse them. |
+| Did someone pin a dependency without changing the installed copy? | Search for `tiny-router` in the demo. The project switched from `^1.1.0` to exactly `1.1.0`. The locked version stayed at 1.1.0. |
 | Did the update replace every copy of the old version? | In **Compare**, choose **Filters → Review → Previous version remains**. Select a change to check the count across the whole lockfile. Trace that version to see which packages still use it. |
 | Is a removed package really gone? | Open its row to check how many copies remain in the newer lockfile. **Filters → Review → Removed but still installed** shows only partial removals. |
 | Did the package stay at the same version but change who uses it? | Under **Filters**, set **Review** to **Changed usage**. Check the before and after requesters. |
@@ -49,6 +50,10 @@ Choose `before.json` under **Before** and your working `package-lock.json` under
 Press `/` to search by package, version, installation path or ancestor. Exact package names appear first. Use **Exact name** to exclude path matches, or **Actual package** to find the underlying package across aliases. Type `@folio/export@3.4.1` to open the old version in the sample. The arrow keys move through the list.
 
 When comparing local files, **Explore** opens the newer file. **Compare** returns to your selection, search and filters. A saved standalone comparison contains only the changes. Open the newer lockfile to explore its complete inventory.
+
+**Changed requests** appear above the installation list. Locktrail compares the effective request in the root project or a linked workspace when the dependency type, package, install path and known version stay the same. It compares the request text after trimming surrounding whitespace. Two different expressions can allow the same versions. Changes in third-party packages’ own ranges are outside this check.
+
+Search by package, workspace path or displayed range. Installation filters such as **Flagged** hide request edits. Filtered Markdown includes only matching results. To protect private sources, Locktrail displays short numeric version expressions and hides other values, including URLs, file references and tags.
 
 The previous-version filter counts **changes**, so one version can appear on several rows. For example, if five copies changed and eight stayed, each of those five rows shows the same lockfile-wide count of 13 → 8. The count uses the actual package behind an alias and matches the exact version string. Copies without a recorded version are listed separately. This check does not add a review flag or change CI exit codes.
 
@@ -119,7 +124,7 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `--staged` | Use the copy in the Git index. Works with comparisons, `--explore` and `--why`. |
 | `--at REF` | Use the copy at a local Git revision. Works with comparisons, `--explore` and `--why`. |
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
-| `--limit N` | Limit text or Markdown rows. Totals and policies consider every change. |
+| `--limit N` | Limit text or Markdown rows. Installation changes take priority, then request edits fill the remaining space. |
 | `--fail-on RULES` | Return exit code 1 if any comma-separated rule matches. No rules by default. |
 | `--demo` | Review the included example without a Git checkout. |
 
@@ -143,7 +148,7 @@ Choose either `--staged` or `--at REF` with one repository path. Both read direc
 | `major` | The major version of the same package changed in either direction. |
 | `downgrade` | The same package moved to a lower version, including a switch from a stable release to a prerelease of that version. |
 | `added` | A new installation was added after matching moves. |
-| `any` | Any change Locktrail reports, including metadata and moves. |
+| `any` | Any installation change, including metadata and moves. A request edit alone leaves all CI policies unchanged. |
 
 Version ordering follows [Semantic Versioning](https://semver.org/) and accepts a leading lowercase `v`. For example, `1.0.0-beta.10` comes after `1.0.0-beta.2`. Formatting and build metadata changes do not affect ordering. Locktrail leaves the direction unspecified for an unknown version or a different alias target. A major downgrade matches two rules and counts as one flagged change.
 
@@ -215,6 +220,8 @@ if (fails(report, ['script', 'source'])) process.exitCode = 1;
 Both JSON formats include `schemaVersion`, `mode` and `totals`. A [comparison](test/precision.test.js) adds `before`, `after` and `changes`. An [inventory](test/explorer.test.js) adds `project` and `packages`. The `multiple` count measures installations, so one package installed at two different versions contributes two.
 
 Each installation has a `copyCount` across all versions of the underlying package. For removed rows, `remaining` includes the total copy count, distinct version count, up to four version strings and the number with unknown versions. The display limit keeps repeated summaries small. With `--why`, `packages` and `totals` cover matching copies, while `project.count` and diagnostics cover the whole file. Name matching ignores case and version matching is literal.
+
+When present, [`requestChanges`](test/requests.test.js) lists edits separately from `changes` and `totals`. Each item records the requesting folder (`parent`, empty for the root), dependency name, kind, installation path, locked version and the `before` and `after` requests. A hidden request is `null`. An alias also includes the actual `package` name.
 
 For updates and removals with a known old version, [`previousVersion`](test/previous.test.js) contains `before` and `after` counts of that exact package and version. Its `unknown` field counts copies of the old package with an unspecified version in the newer file. Unchanged installations contribute to these counts. Moves and metadata changes omit this field.
 

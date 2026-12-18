@@ -1,10 +1,10 @@
 # Locktrail
 
-**[Try Locktrail in your browser](https://locktrail.dexa-8215.chatgpt.site/) · [Explore a real update](https://locktrail.dexa-8215.chatgpt.site/expo) · [Download the offline viewer](https://github.com/okiniwasan-ui/locktrail/raw/refs/heads/main/locktrail.html)**
+**[Try Locktrail in your browser](https://locktrail.dexa-8215.chatgpt.site/) · [Explore a real update](https://locktrail.dexa-8215.chatgpt.site/expo) · [Download the offline viewer](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail.html)**
 
 Locktrail shows **why an npm package is installed** and **what changed in a large lockfile diff**. Open one `package-lock.json` to trace a package back to its parents. Compare two to spot changes such as downgrades or new install scripts. The browser viewer processes files on your device, with no account or installation required.
 
-[What’s new in 0.3.0](docs/releases/0.3.0.md) · [Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Give feedback](https://github.com/okiniwasan-ui/locktrail/issues/new?template=viewer-feedback.md) · [Contribute](CONTRIBUTING.md)
+[What’s new in 0.4.0](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0) · [Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Give feedback](https://github.com/okiniwasan-ui/locktrail/issues/new?template=viewer-feedback.md) · [Contribute](CONTRIBUTING.md)
 
 ## What changed in a Zod update?
 
@@ -24,7 +24,7 @@ Both updates depend on `image-core`. Reverting either one alone would still leav
 
 ## Review in a browser
 
-Download [locktrail.html](https://github.com/okiniwasan-ui/locktrail/raw/refs/heads/main/locktrail.html) and open it in a current browser. The demo works offline. Select **Find a downgrade** to check the `test-pilot` rollback. Choose **Trace two versions** to see both copies of `color-math` and the different paths that brought them in.
+Download [locktrail.html](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail.html) and open it in a current browser. The demo works offline. Select **Find a downgrade** to check the `test-pilot` rollback. Choose **Trace two versions** to see both copies of `color-math` and the different paths that brought them in.
 
 To review your own project, find `package-lock.json` beside `package.json`. Choose **Open files** or drop files onto the page. One file opens the explorer. Two open a comparison.
 
@@ -73,10 +73,12 @@ For example, a linter and a VS Code language client can each depend on a differe
 
 ![Locktrail demo output showing a shared dependency with a new install script, a major upgrade and a downgrade](docs/cli.png)
 
-You need Node.js 20 or newer. Git is only needed for cloning and reading snapshots from a repository. No install step is required after cloning.
+You need Node.js 20 or newer. Download [locktrail-0.4.0.tgz](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail-0.4.0.tgz) and run `npm install --offline --ignore-scripts --global ./locktrail-0.4.0.tgz` from the download folder. Then run `locktrail --demo`.
+
+To run from source without installing, clone the release with Git. Git is also needed for reading repository snapshots.
 
 ```sh
-git clone https://github.com/okiniwasan-ui/locktrail.git
+git clone --branch v0.4.0 https://github.com/okiniwasan-ui/locktrail.git
 cd locktrail
 node bin/locktrail.js --demo
 node bin/locktrail.js --demo --why color-math@1.8.0
@@ -192,7 +194,7 @@ A flag is a reason to review a change. For example, switching registries can cha
 
 ## GitHub Actions
 
-Save this example under `.github/workflows/review-lock.yml` in a project with a committed npm lockfile. It compares the pull request's merged working tree against the base SHA and writes Markdown to the job summary. For a reproducible workflow, replace `@main` with a reviewed full commit SHA.
+Save this example under `.github/workflows/review-lock.yml` in a project with a committed npm lockfile. It compares the pull request's merged working tree against the base SHA and writes Markdown to the job summary. For a reproducible workflow, pin Locktrail to the [reviewed commit](https://github.com/okiniwasan-ui/locktrail/commit/5f6e02c72a8d058bff532da03df81d2b952b7d70) using its full SHA.
 
 ```yaml
 name: Review dependencies
@@ -213,7 +215,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: okiniwasan-ui/locktrail@main
+      - uses: okiniwasan-ui/locktrail@v0.4.0
         with:
           path: package-lock.json
           limit: 50

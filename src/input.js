@@ -49,10 +49,14 @@ function workingLock(root, path) {
   return readLock(path, 'Current lockfile');
 }
 
-function committedLock(ref, file, label) {
+function committedLock(ref, file, label, allowMissing = false) {
   const option = label === 'Base' ? '--base' : '--at';
   const sha = git(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'],
     `Cannot resolve the ${label.toLowerCase()} commit. Fetch it first or use ${option} REF.`).trim();
+  // Only a successful, empty tree lookup proves absence. A blob read can
+  // also fail for oversized files, missing objects or an invalid file type.
+  if (allowMissing && !git(['--literal-pathspecs', 'ls-tree', '--full-tree', '-z', sha, '--', file],
+    'Cannot check the lockfile path at the base commit.')) return undefined;
   const hint = label === 'Base' ? ' If the file moved, use --base-path with its old path.' : '';
   const data = git(['cat-file', 'blob', sha + ':' + file],
     `Cannot read ${file} at the ${label.toLowerCase()} commit. Check the path and the 32 MiB limit.` + hint);
@@ -75,7 +79,7 @@ function gitPath(root, path, label) {
   return rel.split(sep).join('/');
 }
 
-export function fromGit(ref, path, { staged, at, explore, basePath } = {}) {
+export function fromGit(ref, path, { staged, at, explore, basePath, allowMissingBase } = {}) {
   // Strip Git's line ending without trimming spaces from the directory name.
   const root = git(['rev-parse', '--show-toplevel'],
     'Run inside a Git repository or supply local files.').replace(/\r?\n$/, '');
@@ -84,7 +88,7 @@ export function fromGit(ref, path, { staged, at, explore, basePath } = {}) {
   const target = staged ? stagedLock(file)
     : at !== undefined ? committedLock(at, file, 'Target')
     : workingLock(root, path);
-  return explore ? [target] : [committedLock(ref, oldFile, 'Base'), target];
+  return explore ? [target] : [committedLock(ref, oldFile, 'Base', allowMissingBase), target];
 }
 
 export function demo() {

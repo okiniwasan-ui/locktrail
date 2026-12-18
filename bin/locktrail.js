@@ -20,6 +20,8 @@ Usage
 Options
   -b, --base REF        Base commit or branch (default HEAD)
       --base-path FILE  Old lockfile path for a Git comparison after a move
+      --allow-missing-base
+                        Treat a new lockfile as all additions if absent at the base commit
       --staged          Read the Git index in place of the working file
       --at REF          Read a Git revision in place of the working file
   -f, --format FORMAT   text (default), markdown, json or html
@@ -44,6 +46,7 @@ async function run() {
       why: { type: 'string' },
       base: { type: 'string', short: 'b' },
       'base-path': { type: 'string' },
+      'allow-missing-base': { type: 'boolean' },
       staged: { type: 'boolean' },
       at: { type: 'string' },
       format: { type: 'string', short: 'f', default: 'text' },
@@ -60,6 +63,10 @@ async function run() {
     values.explore = true;
   }
   const basePath = values['base-path'];
+  const allowMissingBase = values['allow-missing-base'];
+  if (allowMissingBase && (basePath !== undefined || values.demo || values.explore || paths.length > 1)) {
+    throw new Error('--allow-missing-base requires a Git comparison without --base-path.');
+  }
   if (basePath !== undefined && (!basePath || values.demo || values.explore || paths.length > 1)) {
     throw new Error('--base-path needs an old file path and a Git comparison with at most one target file.');
   }
@@ -88,7 +95,11 @@ async function run() {
   const locks = values.demo ? demo()
     : values.explore && !gitSource ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
-    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json', { ...values, basePath });
+    : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json', { ...values, basePath, allowMissingBase });
+  const missingBase = allowMissingBase && locks[0] === undefined;
+  if (missingBase) {
+    locks[0] = { lockfileVersion: 3, packages: { '': { name: 'No base lockfile' } } };
+  }
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
     : compare(...locks);
@@ -105,6 +116,9 @@ async function run() {
     });
   } else {
     output = (format === 'markdown' ? markdown : text)(report, limit);
+    if (missingBase) {
+      output += '\nNo lockfile at this path in the base commit. All installations count as additions. If the file moved, use --base-path instead.\n';
+    }
     if (matched.length) {
       output += '\nPolicy failed · ' + matched.join(', ') + '\n';
       if (limit < report.changes.length) {

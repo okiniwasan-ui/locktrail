@@ -7,6 +7,11 @@ if [[ -z "${LOCKTRAIL_BASE:-}" ]]; then
 fi
 
 args=(--base "$LOCKTRAIL_BASE" --format markdown --limit "$LOCKTRAIL_LIMIT")
+case "${LOCKTRAIL_ALLOW_MISSING_BASE:-false}" in
+  true) args+=(--allow-missing-base) ;;
+  false) ;;
+  *) echo "Set allow-missing-base to true or false." >&2; exit 2 ;;
+esac
 if [[ -n "${LOCKTRAIL_BASE_PATH:-}" ]]; then
   args+=("--base-path=$LOCKTRAIL_BASE_PATH")
 fi

@@ -122,6 +122,7 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `--why NAME [FILE]` | Trace an exact package name or alias, optionally with `@version`. Defaults to `package-lock.json`. HTML opens the full inventory with the search applied. |
 | `-b, --base REF` | Use a locally available Git commit or branch. Default is `HEAD`. |
 | `--base-path FILE` | Read the old lockfile from this path at the base commit. Defaults to the target path. |
+| `--allow-missing-base` | Review a newly added lockfile when its path is absent at the base commit. Git comparisons only. |
 | `--staged` | Use the copy in the Git index. Works with comparisons, `--explore` and `--why`. |
 | `--at REF` | Use the copy at a local Git revision. Works with comparisons, `--explore` and `--why`. |
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
@@ -159,7 +160,19 @@ locktrail --staged --base-path package-lock.json apps/web/package-lock.json
 locktrail --base HEAD^ --at HEAD --base-path package-lock.json apps/web/package-lock.json
 ```
 
-Omit `--staged` in the first command to check the file on disk. Both paths are relative to your current directory and must stay inside the repository. Only the base commit needs to contain the old file. Locktrail never guesses a rename or treats a missing baseline as an empty project.
+Omit `--staged` in the first command to check the file on disk. Both paths are relative to your current directory and must stay inside the repository. Only the base commit needs to contain the old file. Locktrail never guesses a rename. By default, a missing baseline stops the review.
+
+### Review a newly added lockfile
+
+When a pull request adds a new app, check its first lockfile for install scripts.
+
+```sh
+locktrail --base origin/main --allow-missing-base --fail-on script apps/shop/package-lock.json
+```
+
+If the path is missing from the base commit, every installation counts as added. The report labels the empty starting point **No base lockfile**. You can also use `--staged` or `--at REF`. Once the base contains the file, the same command compares it normally.
+
+The base commit must exist. Missing targets, invalid lockfiles and unreadable Git objects still fail. Before the first commit in a new repository, use `--staged --explore` for an inventory. For a rename, use `--base-path` instead. The two flags cannot be combined.
 
 ### Rules
 
@@ -211,6 +224,15 @@ jobs:
 ```
 
 The action uses Bash, Git and Node.js from the runner. The optional `at` input accepts a locally available target revision, just like the CLI’s `--at` flag. Outside a pull request, supply `base` explicitly.
+
+For a workflow that also covers the first lockfile at a new path, opt in with the following inputs. The default for `allow-missing-base` is `false`.
+
+```yaml
+with:
+  path: apps/shop/package-lock.json
+  allow-missing-base: 'true'
+  fail-on: script
+```
 
 For a move into `apps/web`, include both files in the workflow's `paths` filter and set the action inputs below. After merging the move, remove `base-path` so future reviews use the new path on both sides.
 

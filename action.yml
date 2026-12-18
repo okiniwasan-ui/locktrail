@@ -20,6 +20,10 @@ inputs:
     description: Lockfile path at the base commit. Defaults to the target path.
     required: false
     default: ''
+  allow-missing-base:
+    description: Count all installations as additions if the lockfile path is absent at the base commit.
+    required: false
+    default: 'false'
   fail-on:
     description: Optional comma-separated policies (any, added, major, script, source, alias, downgrade)
     required: false
@@ -38,6 +42,7 @@ runs:
         LOCKTRAIL_AT: ${{ inputs.at }}
         LOCKTRAIL_FILE: ${{ inputs.path }}
         LOCKTRAIL_BASE_PATH: ${{ inputs.base-path }}
+        LOCKTRAIL_ALLOW_MISSING_BASE: ${{ inputs.allow-missing-base }}
         LOCKTRAIL_RULES: ${{ inputs.fail-on }}
         LOCKTRAIL_LIMIT: ${{ inputs.limit }}
       run: bash "$GITHUB_ACTION_PATH/scripts/summary.sh"

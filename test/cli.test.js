@@ -434,3 +434,84 @@ test('multiple rules preserve JSON and offline HTML exactly', () => {
     assert.equal(result.stdout, invoke(args).stdout);
   }
 });
+
+test('opt-in first lockfile reviews check disk, index and commits without weakening normal comparisons', t => {
+  const { dir } = repo(t);
+  const path = 'new app [1]/package-lock.json';
+  mkdirSync(join(dir, 'new app [1]'));
+  writeFileSync(join(dir, path), JSON.stringify(demo()[1]));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  const args = ['--allow-missing-base', '--fail-on', 'script', '-f', 'json'];
+  assert.equal(invoke([path], dir).status, 2);
+  const first = invoke([...args, path], dir);
+  assert.equal(first.status, 1, first.stderr);
+  const report = JSON.parse(first.stdout);
+  assert.equal(report.before.count, 0);
+  assert.match(report.before.name, /No base lockfile/);
+  assert.equal(report.totals.added, 11);
+  assert.equal(report.changes[0].name, 'pixel-engine');
+  assert.equal(report.changes[0].after.trails.length, 2);
+  const htmlReport = invoke(['--allow-missing-base', '-f', 'html', path], dir);
+  assert.equal(htmlReport.status, 0, htmlReport.stderr);
+  assert.equal(htmlReport.stdout, html(report));
+
+  git('--literal-pathspecs', 'add', '--', path);
+  writeFileSync(join(dir, path), 'invalid');
+  assert.equal(invoke([...args, '--staged', path], dir).stdout, first.stdout);
+  assert.equal(invoke([...args, path], dir).status, 2);
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Add new app');
+  assert.equal(invoke([...args, '--base', 'HEAD^', '--at', 'HEAD', path], dir).stdout, first.stdout);
+  const existing = invoke([...args, '--at', 'HEAD', path], dir);
+  assert.equal(existing.status, 0, existing.stderr);
+  assert.equal(JSON.parse(existing.stdout).changes.length, 0);
+});
+
+test('missing-base permission never masks bad inputs or an unreadable base', t => {
+  const { dir, sub } = repo(t);
+  const flag = '--allow-missing-base';
+  for (const args of [['--base', 'missing'], ['--at', 'missing'], ['missing.json'],
+    ['--base-path', 'old.json'], ['--explore'], ['--why', 'pixel-engine'], ['--demo'],
+    ['package-lock.json', 'package-lock.json']]) {
+    const result = invoke([flag, ...args], sub);
+    assert.equal(result.status, 2, String(args));
+    assert.equal(result.stdout, '');
+  }
+  writeFileSync(join(dir, 'package-lock.json'), '{"private-data":');
+  writeFileSync(join(sub, 'null.json'), 'null');
+  execFileSync('git', ['add', '.'], { cwd: dir });
+  execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Invalid baseline'], { cwd: dir });
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  const invalid = invoke([flag], dir);
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /Base lockfile is not valid JSON/);
+  assert.doesNotMatch(invalid.stderr, /private-data/);
+  // A parsed JSON null is an invalid lockfile, never evidence of a missing path.
+  writeFileSync(join(sub, 'null.json'), JSON.stringify(demo()[1]));
+  const badShape = invoke([flag, 'null.json'], sub);
+  assert.equal(badShape.status, 2);
+  assert.match(badShape.stderr, /Expected an npm lockfile/);
+});
+
+test('the action identifies a first lockfile and still enforces policy', { skip: process.platform === 'win32' }, t => {
+  const { dir } = repo(t);
+  const summary = join(dir, 'review.md');
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  const run = value => spawnSync('bash', [join(root, 'scripts/summary.sh')], {
+    cwd: dir, encoding: 'utf8', env: {
+      ...process.env, GITHUB_ACTION_PATH: root, GITHUB_STEP_SUMMARY: summary,
+      LOCKTRAIL_FILE: 'package-lock.json', LOCKTRAIL_BASE: 'HEAD', LOCKTRAIL_LIMIT: '1',
+      LOCKTRAIL_RULES: 'script', LOCKTRAIL_ALLOW_MISSING_BASE: value,
+    },
+  });
+  assert.equal(run('false').status, 2);
+  assert.equal(run('typo').status, 2);
+  const result = run('true');
+  assert.equal(result.status, 1, result.stderr);
+  const body = readFileSync(summary, 'utf8');
+  assert.match(body, /No lockfile at this path in the base commit/);
+  assert.match(body, /11 added/);
+  assert.match(body, /New install script/);
+  assert.match(body, /Policy failed · script/);
+});

@@ -1,0 +1,101 @@
+name: Publish verified Locktrail v0.4.0
+on:
+  push:
+    branches: [publish-0.4.0-5f6e02c]
+permissions:
+  contents: read
+env:
+  APPROVED: 5f6e02c72a8d058bff532da03df81d2b952b7d70
+  ZIP_SHA256: 576ac4806568ec0f5aa86022f1573906c5b4b914600ef8d58f5a6ca1cb7ce51b
+jobs:
+  publish:
+    if: >-
+      github.repository == 'okiniwasan-ui/locktrail' &&
+      github.event.head_commit.message == 'Publish the approved Locktrail v0.4.0 archive from 5f6e02c'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish the exact tested artifact at the approved commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/actions/runs/50339550031" --jq '.head_sha + ":" + .conclusion')" = "$APPROVED:success"
+          test "$(gh api "$api/releases/latest" --jq .tag_name)" = v0.3.0
+          test "$(gh api "$api/git/matching-refs/tags/v0.4.0" --jq 'length')" = 0
+          gh api "$api/actions/artifacts/17246206401/zip" > bundle.zip
+          echo "$ZIP_SHA256  bundle.zip" | sha256sum -c -
+          unzip -q bundle.zip
+          sha256sum -c SHA256SUMS
+          gh release create v0.4.0 --repo "$GITHUB_REPOSITORY" --target "$APPROVED" \
+            --title "Locktrail v0.4.0 · Review what will actually ship" --notes-file 0.4.0.md \
+            locktrail.html locktrail-0.4.0.tgz locktrail-0.4.0-source.tar.gz 0.4.0.md verify-download.sh SHA256SUMS
+          test "$(gh api "$api/commits/v0.4.0" --jq .sha)" = "$APPROVED"
+  consumer:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify the public downloads and automatic GitHub source archive
+        run: |
+          set -euo pipefail
+          mkdir download tagged source
+          cd download
+          for file in SHA256SUMS locktrail.html locktrail-0.4.0.tgz locktrail-0.4.0-source.tar.gz 0.4.0.md verify-download.sh; do
+            curl --retry 5 --retry-all-errors -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.4.0/$file" -o "$file"
+          done
+          echo "58f0f1e41588611a1710e3a88a4cabeeea8913224bf61420c3f01132f21ced7b  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          bash verify-download.sh
+          curl --retry 5 --retry-all-errors -fsSL "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v0.4.0.tar.gz" | tar xz --strip-components=1 -C ../tagged
+          tar xzf locktrail-0.4.0-source.tar.gz --strip-components=1 -C ../source
+          diff -qr ../tagged ../source
+          test "$(node ../tagged/bin/locktrail.js --version)" = 0.4.0
+      - name: Create a consumer repository with a moved lockfile
+        run: |
+          git init -q
+          git config user.name Fixture
+          git config user.email fixture@example.invalid
+          echo '{"lockfileVersion":3,"packages":{"":{},"node_modules/demo":{"version":"2.0.0"}}}' > package-lock.json
+          git add package-lock.json
+          git commit -qm baseline
+          mkdir app
+          git mv package-lock.json app/package-lock.json
+          echo '{"lockfileVersion":3,"packages":{"":{},"node_modules/demo":{"version":"1.0.0"}}}' > app/package-lock.json
+          git add app/package-lock.json
+          git commit -qm moved
+          rm app/package-lock.json
+      - name: Read the committed move with the public Action
+        uses: okiniwasan-ui/locktrail@v0.4.0
+        with:
+          base: HEAD^
+          at: HEAD
+          base-path: package-lock.json
+          path: app/package-lock.json
+          fail-on: added,script
+      - name: Check that the move triggers the downgrade policy
+        id: downgrade
+        continue-on-error: true
+        uses: okiniwasan-ui/locktrail@v0.4.0
+        with:
+          base: HEAD^
+          at: HEAD
+          base-path: package-lock.json
+          path: app/package-lock.json
+          fail-on: downgrade,script
+      - name: Verify explicit first-file mode with the public Action
+        uses: okiniwasan-ui/locktrail@v0.4.0
+        with:
+          base: HEAD^
+          at: HEAD
+          path: app/package-lock.json
+          allow-missing-base: 'true'
+          fail-on: downgrade,script
+      - name: Require the expected policy failure
+        run: test "${{ steps.downgrade.outcome }}" = failure

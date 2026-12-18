@@ -1,0 +1,90 @@
+name: Verify Locktrail 0.4.0 candidate
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/releases/0.4.0.md
+      - scripts/prepare-candidate.sh
+      - scripts/verify-download.sh
+      - .github/workflows/candidate.yml
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: bash scripts/prepare-candidate.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: locktrail-0.4.0-candidate
+          path: dist/locktrail-0.4.0/
+          if-no-files-found: error
+
+  consumer:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      # No checkout here. Only the downloaded bundle and a public Action ref.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: locktrail-0.4.0-candidate
+          path: download
+      - name: Install and check the downloaded CLI and viewer offline
+        run: bash download/verify-download.sh
+      - name: Create a consumer repository with a moved lockfile
+        run: |
+          git init -q
+          git config user.name Fixture
+          git config user.email fixture@example.invalid
+          echo '{"lockfileVersion":3,"packages":{"":{},"node_modules/demo":{"version":"2.0.0"}}}' > package-lock.json
+          git add package-lock.json
+          git commit -qm baseline
+          mkdir app
+          git mv package-lock.json app/package-lock.json
+          echo '{"lockfileVersion":3,"packages":{"":{},"node_modules/demo":{"version":"1.0.0"}}}' > app/package-lock.json
+          git add app/package-lock.json
+          git commit -qm moved
+          rm app/package-lock.json
+      - name: Read the committed move with the public Action
+        uses: okiniwasan-ui/locktrail@eb78b2a7ea2a9f920cf8f5585061b080791ed7d2
+        with:
+          base: HEAD^
+          at: HEAD
+          base-path: package-lock.json
+          path: app/package-lock.json
+          fail-on: added,script
+      - name: Check that the move triggers the downgrade policy
+        id: downgrade
+        continue-on-error: true
+        uses: okiniwasan-ui/locktrail@eb78b2a7ea2a9f920cf8f5585061b080791ed7d2
+        with:
+          base: HEAD^
+          at: HEAD
+          base-path: package-lock.json
+          path: app/package-lock.json
+          fail-on: downgrade,script
+      - name: Verify explicit first-file mode with the public Action
+        uses: okiniwasan-ui/locktrail@eb78b2a7ea2a9f920cf8f5585061b080791ed7d2
+        with:
+          base: HEAD^
+          at: HEAD
+          path: app/package-lock.json
+          allow-missing-base: 'true'
+          fail-on: downgrade,script
+      - name: Require the expected policy failure
+        run: test "${{ steps.downgrade.outcome }}" = failure

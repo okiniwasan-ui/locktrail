@@ -49,3 +49,16 @@ Edit the viewer sources, then run `npm run build` and include the generated `loc
 - A short example of reviewing a real lockfile change, with permission to share the data.
 
 For large format changes, start a discussion in an issue with a tiny input and the desired output. Mention the checks you ran in your pull request.
+
+## Verify the 0.4.0 candidate
+
+From a clean Git checkout on Linux with Bash, Node.js 20+, npm, tar and sha256sum, run the following commands. Use a fresh output directory each time.
+
+```sh
+bash scripts/prepare-candidate.sh
+bash dist/locktrail-0.4.0/verify-download.sh
+```
+
+The first command exports the committed tree into a temporary directory, sets version 0.4.0 there, tests it and builds the downloads. It leaves the checkout, tags and live demo unchanged. The second checks the extracted files, installs the CLI tarball offline and exercises a synthetic Git repository. Run it as `bash verify-download.sh` if you have already unpacked the candidate ZIP.
+
+The candidate workflow repeats the checks on a fresh runner without checking out Locktrail. It also consumes the public Action at the reviewed commit. One step deliberately tests a policy rejection. The job requires that rejection and successful control runs. This workflow has read-only repository permissions and cannot publish a release.

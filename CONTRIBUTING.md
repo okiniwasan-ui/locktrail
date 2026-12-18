@@ -59,6 +59,6 @@ bash scripts/prepare-candidate.sh
 bash dist/locktrail-0.4.0/verify-download.sh
 ```
 
-The first command exports the committed tree into a temporary directory, sets version 0.4.0 there, tests it and builds the downloads. It leaves the checkout, tags and live demo unchanged. The second checks the extracted files, installs the CLI tarball offline and exercises a synthetic Git repository. Run it as `bash verify-download.sh` if you have already unpacked the candidate ZIP.
+The first command exports the committed tree into a temporary directory, checks that both manifests already declare 0.4.0, runs the tests and builds the downloads. A stale lockfile version or standalone viewer stops the build. It leaves the checkout, tags and live demo unchanged. The second checks the extracted files, installs the CLI tarball offline and tests the source and installed CLIs in separate synthetic Git repositories. Run it as `bash verify-download.sh` if you have already unpacked the candidate ZIP.
 
-The candidate workflow repeats the checks on a fresh runner without checking out Locktrail. It also consumes the public Action at the reviewed commit. One step deliberately tests a policy rejection. The job requires that rejection and successful control runs. This workflow has read-only repository permissions and cannot publish a release.
+The candidate workflow repeats the checks on a fresh runner and compares the bundled source with GitHub’s public archive for the exact commit. It runs the Action from that archive in a separate consumer repository. One step deliberately tests a policy rejection. The job requires that rejection and successful control runs. This workflow has read-only repository permissions and cannot publish a release.

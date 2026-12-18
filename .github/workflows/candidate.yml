@@ -35,7 +35,6 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
-      # No checkout here. Only the downloaded bundle and a public Action ref.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -44,7 +43,14 @@ jobs:
         with:
           name: locktrail-0.4.0-candidate
           path: download
-      - name: Install and check the downloaded CLI and viewer offline
+      - name: Compare the public GitHub archive with the downloaded source
+        run: |
+          curl -fsSL --retry 3 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" -o "$RUNNER_TEMP/commit.tar.gz"
+          mkdir candidate-action
+          tar -xzf "$RUNNER_TEMP/commit.tar.gz" --strip-components=1 -C candidate-action
+          tar -xzf download/locktrail-0.4.0-source.tar.gz -C "$RUNNER_TEMP"
+          diff -qr candidate-action "$RUNNER_TEMP/locktrail-0.4.0"
+      - name: Check the source CLI, installed package and viewer offline
         run: bash download/verify-download.sh
       - name: Create a consumer repository with a moved lockfile
         run: |
@@ -61,7 +67,7 @@ jobs:
           git commit -qm moved
           rm app/package-lock.json
       - name: Read the committed move with the public Action
-        uses: okiniwasan-ui/locktrail@eb78b2a7ea2a9f920cf8f5585061b080791ed7d2
+        uses: ./candidate-action
         with:
           base: HEAD^
           at: HEAD
@@ -71,7 +77,7 @@ jobs:
       - name: Check that the move triggers the downgrade policy
         id: downgrade
         continue-on-error: true
-        uses: okiniwasan-ui/locktrail@eb78b2a7ea2a9f920cf8f5585061b080791ed7d2
+        uses: ./candidate-action
         with:
           base: HEAD^
           at: HEAD
@@ -79,7 +85,7 @@ jobs:
           path: app/package-lock.json
           fail-on: downgrade,script
       - name: Verify explicit first-file mode with the public Action
-        uses: okiniwasan-ui/locktrail@eb78b2a7ea2a9f920cf8f5585061b080791ed7d2
+        uses: ./candidate-action
         with:
           base: HEAD^
           at: HEAD

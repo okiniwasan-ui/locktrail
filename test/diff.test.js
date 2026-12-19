@@ -115,6 +115,20 @@ test('workspace patterns exclude unrelated file links and negated folders', () =
   assert.deepEqual(routes(leaf), [['kit-next', 'leaf']]);
 });
 
+test('npm brace workspace patterns trace workspace development dependencies', () => {
+  // npm expands this pattern and records both links in package-lock.json.
+  const file = lock({}, {
+    'packages/app': { version: '1.0.0', devDependencies: { leaf: 'file:../../vendor/leaf-1.0.0.tgz' } },
+    'packages/lib': { version: '1.0.0' },
+    'node_modules/app': { link: true, resolved: 'packages/app' },
+    'node_modules/lib': { link: true, resolved: 'packages/lib' },
+    'node_modules/leaf': pkg('1.0.0', {}, { dev: true }),
+  }, { workspaces: ['packages/{app,lib}'] });
+  const [leaf] = explore(file).packages;
+  assert.deepEqual(leaf.trails.map(path => path.map(step => step.kind)), [['workspace', 'dev']]);
+  assert.deepEqual(routes(leaf), [['app', 'leaf']]);
+});
+
 test('a root dev dependency can reach an optional peer without installing it', () => {
   const file = lock({}, {
     'node_modules/lint': pkg('1', {}, { optionalDependencies: { maybe: '*', missing: '*' } }),

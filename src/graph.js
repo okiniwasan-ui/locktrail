@@ -68,6 +68,46 @@ function validate(lock) {
   }
 }
 
+// npm expands brace lists in workspace globs. Keep expansion bounded because
+// lockfiles can be untrusted input and a pattern may contain many alternatives.
+function expandWorkspacePattern(pattern, limit = 64) {
+  const open = pattern.indexOf('{');
+  if (open === -1) return [pattern];
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < pattern.length; i++) {
+    if (pattern[i] === '{') depth++;
+    else if (pattern[i] === '}' && --depth === 0) {
+      close = i;
+      break;
+    }
+  }
+  if (close === -1) return [pattern];
+  const body = pattern.slice(open + 1, close);
+  const choices = [];
+  let start = 0;
+  depth = 0;
+  for (let i = 0; i <= body.length; i++) {
+    if (body[i] === '{') depth++;
+    else if (body[i] === '}') depth--;
+    else if ((body[i] === ',' && depth === 0) || i === body.length) {
+      choices.push(body.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (choices.length < 2) return [pattern];
+  const expanded = [];
+  for (const choice of choices) {
+    for (const result of expandWorkspacePattern(
+      pattern.slice(0, open) + choice + pattern.slice(close + 1), limit - expanded.length,
+    )) {
+      expanded.push(result);
+      if (expanded.length >= limit) return expanded;
+    }
+  }
+  return expanded;
+}
+
 // Match literal folders, single-star segments and globstars. A link to a
 // local file: dependency outside these patterns is not a workspace root.
 function workspaceMatch(patterns, path) {
@@ -76,24 +116,28 @@ function workspaceMatch(patterns, path) {
   for (const pattern of patterns) {
     if (typeof pattern !== 'string') continue;
     const negative = pattern.startsWith('!');
-    const segments = normalizeTarget(negative ? pattern.slice(1) : pattern).split('/');
-    let positions = [0];
-    for (const word of segments) {
-      if (!positions.length) break;
-      if (word === '**') {
-        const start = positions[0];
-        positions = Array.from({ length: parts.length - start + 1 }, (_, i) => start + i);
-        continue;
+    const value = negative ? pattern.slice(1) : pattern;
+    const matched = expandWorkspacePattern(value).some(expanded => {
+      const segments = normalizeTarget(expanded).split('/');
+      let positions = [0];
+      for (const word of segments) {
+        if (!positions.length) break;
+        if (word === '**') {
+          const start = positions[0];
+          positions = Array.from({ length: parts.length - start + 1 }, (_, i) => start + i);
+          continue;
+        }
+        const star = word.indexOf('*');
+        positions = positions.filter(i => {
+          if (i >= parts.length) return false;
+          if (star === -1) return parts[i] === word;
+          return parts[i].length >= word.length - 1 && parts[i].startsWith(word.slice(0, star)) &&
+            parts[i].endsWith(word.slice(star + 1));
+        }).map(i => i + 1);
       }
-      const star = word.indexOf('*');
-      positions = positions.filter(i => {
-        if (i >= parts.length) return false;
-        if (star === -1) return parts[i] === word;
-        return parts[i].length >= word.length - 1 && parts[i].startsWith(word.slice(0, star)) &&
-          parts[i].endsWith(word.slice(star + 1));
-      }).map(i => i + 1);
-    }
-    if (positions.includes(parts.length)) include = !negative;
+      return positions.includes(parts.length);
+    });
+    if (matched) include = !negative;
   }
   return include;
 }

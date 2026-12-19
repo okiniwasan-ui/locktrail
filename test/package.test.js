@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+
+test('the npm tarball runs the quick start outside the checkout with an empty cache', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'locktrail consumer '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const options = {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { ...process.env, npm_config_cache: join(dir, 'cache') },
+    stdio: 'pipe',
+  };
+  function npm(...args) {
+    // Use npm's JS entry point under npm test, including on Windows.
+    const flags = ['--offline', '--ignore-scripts', ...args];
+    return process.env.npm_execpath
+      ? execFileSync(process.execPath, [process.env.npm_execpath, ...flags], options)
+      : execFileSync('npm', flags, options);
+  }
+
+  const [archive] = JSON.parse(npm('pack', root, '--json'));
+  const run = (...args) => npm('exec', '--yes', '--', './' + archive.filename, ...args);
+  assert.equal(run('--version').trim(), archive.version);
+  assert.match(run('--demo', '--why', 'color-math@1.8.0'), /test-pilot \[dev\] → color-math/);
+  assert.equal(run('--demo', '--format', 'html'), readFileSync(join(root, 'locktrail.html'), 'utf8'));
+});

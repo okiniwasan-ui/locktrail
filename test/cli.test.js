@@ -70,6 +70,37 @@ test('explore works outside Git with an explicit file or package-lock.json', t =
   assert.match(htmlFile.stdout, /"sample":false,"alternate":null/);
 });
 
+test('a single file outside Git suggests exploration without changing comparison semantics', t => {
+  const dir = temp(t);
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  for (const args of [[], ['package-lock.json'], ['--fail-on', 'any']]) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /Git repository/);
+    assert.match(result.stderr, /locktrail --explore/);
+    assert.match(result.stderr, /locktrail BEFORE.json AFTER.json/);
+  }
+  assert.equal(invoke(['--explore'], dir).status, 0);
+});
+
+test('missing local files identify the input and give a next step without raw filesystem errors', t => {
+  const dir = temp(t);
+  writeFileSync(join(dir, 'before.json'), JSON.stringify(demo()[0]));
+  for (const [args, expected] of [
+    [['--why', 'color-math'], /package-lock.json.*--demo/],
+    [['--explore', 'my file.json'], /my file.json/],
+    [['old.json', 'new.json'], /Before file.*old.json/],
+    [['before.json', 'new.json'], /After file.*new.json/],
+  ]) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, expected);
+    assert.doesNotMatch(result.stderr, /ENOENT|stat '/);
+  }
+});
+
 test('explore rejects comparison arguments and a downgrade can fail CI', t => {
   const dir = temp(t);
   for (const args of [['a', 'b'], ['--base', 'HEAD'], ['--fail-on', 'any']]) {

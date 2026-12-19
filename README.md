@@ -2,7 +2,7 @@
 
 **[Try Locktrail in your browser](https://locktrail.dexa-8215.chatgpt.site/) · [Explore a real update](https://locktrail.dexa-8215.chatgpt.site/expo) · [Download the offline viewer](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail.html)**
 
-Locktrail shows **why an npm package is installed** and **what changed in a large lockfile diff**. Open one `package-lock.json` to trace a package back to its parents. Compare two to spot changes such as downgrades or new install scripts. The browser viewer processes files on your device, with no account or installation required.
+**Did your update replace every copy of the old version?** Open a `package-lock.json` in Locktrail to see which dependencies still bring in an older version. Compare two lockfiles to see how many copies disappeared and spot downgrades or new install scripts. The browser viewer processes files on your device, with no account or installation required.
 
 [What’s new in 0.4.0](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0) · [Try the CLI](#try-the-cli) · [Use in a pull request](#github-actions) · [Give feedback](https://github.com/okiniwasan-ui/locktrail/issues/new?template=viewer-feedback.md) · [Contribute](CONTRIBUTING.md)
 
@@ -73,7 +73,17 @@ For example, a linter and a VS Code language client can each depend on a differe
 
 ![Locktrail demo output showing a shared dependency with a new install script, a major upgrade and a downgrade](docs/cli.png)
 
-You need Node.js 20 or newer. Download [locktrail-0.4.0.tgz](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail-0.4.0.tgz) and run `npm install --offline --ignore-scripts --global ./locktrail-0.4.0.tgz` from the download folder. Then run `locktrail --demo`.
+**Which dependency still uses the older copy of `color-math`?** With Node.js 20 or newer and npm, try this in an empty folder. It downloads the CLI from the v0.4.0 GitHub release into npm’s cache and runs the built-in example without a global install.
+
+```sh
+npx --yes --ignore-scripts https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail-0.4.0.tgz --demo --why color-math@1.8.0
+```
+
+Look for `test-pilot [dev] → color-math`. In this sample, the top-level copy moved to 2.3.1 while the copy under `test-pilot` stayed at 1.8.0. The dev label describes the lockfile. Check your build output to see what ships.
+
+**Try your project.** From the folder containing your npm lockfile, run the same command with `--why` and a package name in place of `--demo --why color-math@1.8.0`. For example, use `--why zod` to list every matching copy or `--why zod@3.25.76` to check that exact version. Use `--explore` to list everything. These lookups read your local file without Git or an installed dependency tree.
+
+**Install for offline use.** Download [locktrail-0.4.0.tgz](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail-0.4.0.tgz) and run `npm install --offline --ignore-scripts --global ./locktrail-0.4.0.tgz` from the download folder. Then run `locktrail --demo`.
 
 To run from source without installing, clone the release with Git. Git is also needed for reading repository snapshots.
 

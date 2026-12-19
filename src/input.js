@@ -14,7 +14,10 @@ function parse(data, label) {
 }
 
 export function readLock(path, label) {
-  const info = statSync(path);
+  const info = statSync(path, { throwIfNoEntry: false });
+  if (!info) {
+    throw new Error(`${label} not found: ${path}. Check the path or try locktrail --demo for an example.`);
+  }
   if (!info.isFile() || info.size > maxBytes) {
     throw new Error(`${label} must be a regular file up to 32 MiB.`);
   }
@@ -82,7 +85,8 @@ function gitPath(root, path, label) {
 export function fromGit(ref, path, { staged, at, explore, basePath, allowMissingBase } = {}) {
   // Strip Git's line ending without trimming spaces from the directory name.
   const root = git(['rev-parse', '--show-toplevel'],
-    'Run inside a Git repository or supply local files.').replace(/\r?\n$/, '');
+    'This mode requires a Git repository. For one file use locktrail --explore FILE. ' +
+    'To compare files use locktrail BEFORE.json AFTER.json. Try locktrail --demo for an example.').replace(/\r?\n$/, '');
   const file = gitPath(root, path, 'lockfile');
   const oldFile = basePath === undefined ? file : gitPath(root, basePath, 'file for --base-path');
   const target = staged ? stagedLock(file)

@@ -4,10 +4,15 @@
   "description": "Explore an npm lockfile or compare two versions to see why each package is installed.",
   "type": "module",
   "license": "MIT",
-  "repository": "github:okiniwasan-ui/locktrail",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/okiniwasan-ui/locktrail.git"
+  },
+  "homepage": "https://locktrail.dexa-8215.chatgpt.site/",
+  "bugs": "https://github.com/okiniwasan-ui/locktrail/issues",
   "keywords": ["npm", "package-lock", "dependencies", "diff", "code-review"],
   "engines": { "node": ">=20" },
-  "bin": { "locktrail": "./bin/locktrail.js" },
+  "bin": { "locktrail": "bin/locktrail.js" },
   "exports": "./src/index.js",
   "files": ["bin", "src", "web", "examples"],
   "scripts": {

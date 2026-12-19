@@ -8,6 +8,10 @@ import { demo, fromGit, readLock } from '../src/input.js';
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const help = `Locktrail ${version} — explain npm lockfile changes
 
+Quick start
+  locktrail --demo --why color-math@1.8.0     Trace the older copy in the example
+  locktrail --explore                         Read package-lock.json without Git
+
 Usage
   locktrail [--base REF] [package-lock.json]  Compare a Git commit with the working file
   locktrail --staged [package-lock.json]      Review exactly what is staged against HEAD

@@ -108,7 +108,34 @@ function expandWorkspacePattern(pattern, limit = 64) {
   return expanded;
 }
 
-// Match literal folders, single-star segments and globstars. A link to a
+// Match npm's common segment wildcards without building a regular expression
+// from untrusted lockfile text. The latest `*` is the only backtracking point;
+// `workspaceMatch` handles a whole `**` segment separately.
+function workspaceSegmentMatch(pattern, value) {
+  let patternIndex = 0;
+  let valueIndex = 0;
+  let starIndex = -1;
+  let starValueIndex = -1;
+  while (valueIndex < value.length) {
+    if (patternIndex < pattern.length &&
+        (pattern[patternIndex] === '?' || pattern[patternIndex] === value[valueIndex])) {
+      patternIndex++;
+      valueIndex++;
+    } else if (pattern[patternIndex] === '*') {
+      starIndex = patternIndex++;
+      starValueIndex = valueIndex;
+    } else if (starIndex !== -1) {
+      patternIndex = starIndex + 1;
+      valueIndex = ++starValueIndex;
+    } else {
+      return false;
+    }
+  }
+  while (pattern[patternIndex] === '*') patternIndex++;
+  return patternIndex === pattern.length;
+}
+
+// Match literal folders, wildcard segments and globstars. A link to a
 // local file: dependency outside these patterns is not a workspace root.
 function workspaceMatch(patterns, path) {
   const parts = path.split('/');
@@ -127,12 +154,9 @@ function workspaceMatch(patterns, path) {
           positions = Array.from({ length: parts.length - start + 1 }, (_, i) => start + i);
           continue;
         }
-        const star = word.indexOf('*');
         positions = positions.filter(i => {
           if (i >= parts.length) return false;
-          if (star === -1) return parts[i] === word;
-          return parts[i].length >= word.length - 1 && parts[i].startsWith(word.slice(0, star)) &&
-            parts[i].endsWith(word.slice(star + 1));
+          return workspaceSegmentMatch(word, parts[i]);
         }).map(i => i + 1);
       }
       return positions.includes(parts.length);

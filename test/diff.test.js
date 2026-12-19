@@ -129,6 +129,22 @@ test('npm brace workspace patterns trace workspace development dependencies', ()
   assert.deepEqual(routes(leaf), [['app', 'leaf']]);
 });
 
+test('npm wildcard workspace patterns trace repeated stars and one-character matches', () => {
+  const file = lock({}, {
+    'packages/tool-a': { version: '1.0.0', dependencies: { leaf: '*' } },
+    'packages/web-app-main': { version: '1.0.0', devDependencies: { leaf: '*' } },
+    'node_modules/tool-a': { link: true, resolved: 'packages/tool-a' },
+    'node_modules/web-app-main': { link: true, resolved: 'packages/web-app-main' },
+    'node_modules/leaf': pkg('1.0.0'),
+  }, { workspaces: ['packages/*-app-*', 'packages/tool-?'] });
+  const [leaf] = explore(file).packages;
+  assert.deepEqual(routes(leaf), [['tool-a', 'leaf'], ['web-app-main', 'leaf']]);
+  assert.deepEqual(leaf.trails.map(path => path.map(step => step.kind)), [
+    ['workspace', 'runtime'],
+    ['workspace', 'dev'],
+  ]);
+});
+
 test('a root dev dependency can reach an optional peer without installing it', () => {
   const file = lock({}, {
     'node_modules/lint': pkg('1', {}, { optionalDependencies: { maybe: '*', missing: '*' } }),

@@ -10,3 +10,16 @@ export function matchesPackage(item, { name, version }, targetOnly = false) {
   if (!item || (version !== undefined && item.version !== version)) return false;
   return item.package.toLowerCase() === name || (!targetOnly && item.name.toLowerCase() === name);
 }
+
+// Summarize exact name matches without tracing unrelated copies. Keep alias
+// targets visible and never treat a missing version as evidence of removal.
+export function versionSummary(items) {
+  const versions = new Set();
+  let unknown = 0;
+  for (const item of items) {
+    if (item.version) versions.add(item.package + '@' + item.version);
+    else unknown++;
+  }
+  return { count: items.length, unknown, versionCount: versions.size,
+    versions: [...versions].slice(0, 4) };
+}

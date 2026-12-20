@@ -1,3 +1,4 @@
+import { packageQuery } from './query.js';
 import { scopeOf } from './diff.js';
 
 // Prevent untrusted names from adding terminal escapes, line breaks or
@@ -194,7 +195,20 @@ function requestLines(report, limit, md = false) {
   return lines;
 }
 
-function emptyText(report) {
+export function versionHint(summary, targetOnly = false) {
+  const count = summary.count === 1 ? '1 copy' : summary.count + ' copies';
+  return `Found ${count} by ${targetOnly ? 'actual package' : 'name or alias'} · ${remainingVersions(summary)}`;
+}
+
+function emptyText(report, md = false) {
+  if (report.otherVersions) {
+    const { name } = packageQuery(report.why);
+    const hint = versionHint(report.otherVersions);
+    const safeName = /^(?:@[a-z0-9._-]+\/)?[a-z0-9_][a-z0-9._-]*$/.test(name);
+    const option = safeName ? '--why ' + name : '--why';
+    return 'No exact version match. ' + (md ? inline(hint) : hint) +
+      '. Run ' + (md ? inline(option) : option) + ' without the version to trace the copies.';
+  }
   if (report.requestChanges?.length) return Object.values(report.totals).some(Boolean)
     ? 'No installation changes in this selection.' : 'No installation changes detected.';
   if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
@@ -230,7 +244,7 @@ export function markdown(report, limit = Infinity) {
   const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
   if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
-  if (!rows.length) return [...lines, emptyText(report), ...requestLines(report, limit, true), ''].join('\n');
+  if (!rows.length) return [...lines, emptyText(report, true), ...requestLines(report, limit, true), ''].join('\n');
   lines.push(`| ${inventory ? 'Scope' : 'Change'} | Package | Version | Route from project | Review |`,
     '|---|---|---|---|---|');
   for (const { type, item, version, previousPath, details, lines: routes } of rows) {

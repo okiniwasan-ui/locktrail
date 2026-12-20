@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compare, explore, fails, markdown, text } from '../src/index.js';
 import { demo } from '../src/input.js';
-import { explainPath, filterRows, initialSide, rowsFor, statusLabel } from '../web/view.js';
+import { explainPath, filterRows, initialSide, recoverVersion, rowsFor, statusLabel } from '../web/view.js';
 
 function lock(packages) {
   return { lockfileVersion: 3, packages: { '': {}, ...packages } };
@@ -136,4 +136,69 @@ test('the route explanation follows the selected requester and the selected side
   assert.match(explainPath(leaf, false, 0), /directly/);
   assert.match(explainPath(leaf, false, 1), /is an optional dependency of app/);
   assert.match(explainPath(leaf, true, 2), /was a dependency of tools/);
+});
+
+test('missing exact versions suggest other copies without counting them as matches', () => {
+  const report = explore(demo()[1], { why: 'color-math@2.0.0' });
+  assert.equal(report.project.count, 11);
+  assert.deepEqual(report.packages, []);
+  assert.equal(Object.values(report.totals).some(Boolean), false);
+  for (const output of [text(report), markdown(report)]) {
+    assert.match(output, /0 of 11 installations/);
+    assert.match(output, /color-math@2\.3\.1/);
+    assert.match(output, /color-math@1\.8\.0/);
+    assert.match(output, /--why color-math/);
+  }
+  for (const why of ['absent@1', 'color-math', 'color-math@1.8.0']) {
+    assert.equal(explore(demo()[1], { why }).otherVersions, undefined);
+  }
+});
+
+test('version suggestions count aliases, label their targets and separate missing metadata', () => {
+  const file = lock({
+    'node_modules/compat': { name: '@lib/core', version: '1.0.0-rc.A' },
+    'node_modules/@lib/core': { name: 'different', version: '2' },
+    'node_modules/a/node_modules/@lib/core': { version: '1.0.0-rc.A' },
+    'node_modules/b/node_modules/@lib/core': {},
+    'node_modules/c/node_modules/@lib/core': { version: '3|<tag>\n' },
+  });
+  const report = explore(file, { why: '@LIB/core@1.0.0-rc.a' });
+  assert.equal(report.otherVersions.count, 5);
+  assert.equal(report.otherVersions.unknown, 1);
+  assert.equal(report.otherVersions.versionCount, 3);
+  assert.match(text(report), /different@2/);
+  assert.match(text(report), /1 with unknown version/);
+  assert.ok(markdown(report).includes('3\\|<tag>�'));
+  assert.match(markdown(report), /--why @lib\/core/);
+});
+
+test('explorer retries preserve the package search and distinguish hidden matches from missing versions', () => {
+  const report = explore(lock({
+    'node_modules/compat': { name: '@lib/core', version: '1' },
+    'node_modules/@lib/core': { name: 'different', version: '2' },
+    'node_modules/helper': { dependencies: { compat: '*' } },
+  }));
+  const { packages } = report;
+  const retry = recoverVersion(packages, '@LIB/core@2', 'target');
+  assert.deepEqual(retry.summary.versions, ['@lib/core@1']);
+  assert.deepEqual(filterRows(rowsFor(report), retry).map(row => row.name), ['compat']);
+  const hidden = recoverVersion(packages, '@lib/core@2', '');
+  assert.deepEqual(hidden, { query: '@lib/core@2', match: '' });
+  assert.deepEqual(filterRows(rowsFor(report), hidden).map(row => row.name), ['@lib/core']);
+  const name = recoverVersion(packages, 'compat@3', '');
+  assert.equal(name.match, 'exact');
+  assert.deepEqual(filterRows(rowsFor(report), name).map(row => row.name), ['compat']);
+  assert.equal(recoverVersion(packages, 'missing@1', ''), null);
+  assert.equal(recoverVersion(packages, 'compat', ''), null);
+});
+
+test('a long alternatives list stays bounded and unknown versions never imply absence', () => {
+  const packages = { 'node_modules/core': {} };
+  const why = 'core@10';
+  const missing = explore(lock(packages), { why });
+  assert.match(text(missing), /1 with unknown version/);
+  for (let i = 0; i < 6; i++) packages['node_modules/p' + i + '/node_modules/core'] = { version: String(i) };
+  const report = explore(lock(packages), { why });
+  assert.equal(report.otherVersions.versions.length, 4);
+  assert.match(markdown(report), /\+2 more versions, 1 with unknown version/);
 });

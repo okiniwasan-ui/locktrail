@@ -1,6 +1,6 @@
-import { clean, diagnostics, lockfileLabels, notes, requestDelta, requestLabel, versions, versionText } from '../src/format.js';
+import { clean, diagnostics, lockfileLabels, notes, requestDelta, requestLabel, versionHint, versions, versionText } from '../src/format.js';
 import { packageQuery } from '../src/query.js';
-import { categories, filterRequests, filterRows, initialSide, rowsFor, statusLabel } from './view.js';
+import { categories, filterRequests, filterRows, initialSide, recoverVersion, rowsFor, statusLabel } from './view.js';
 import { $, el, press, symbol } from './dom.js';
 import { setupPicker, setupExports } from './files.js';
 import { renderDetail } from './detail.js';
@@ -228,6 +228,21 @@ function filter(state = {}) {
 
 function emptyState() {
   const box = el('div', 'empty');
+  if (inventory && versioned) {
+    const retry = recoverVersion(report.packages, $('#query').value.trim(), $('#match').value);
+    if (retry) {
+      const title = retry.summary ? 'No exact version match' : 'Filters hide this version';
+      const hint = retry.summary ? versionHint(retry.summary, retry.match === 'target')
+        : 'The lockfile contains this version. Clear the other filters to see it.';
+      const action = el('button', '', retry.summary ? 'Show all copies by name' : 'Show exact matches');
+      action.onclick = () => {
+        applyView({ query: retry.query, match: retry.match });
+        showMatches();
+      };
+      box.append(symbol('search'), el('h3', '', title), el('p', '', hint), action);
+      return box;
+    }
+  }
   const hasFilters = rows.length > 0 || Boolean(report.requestChanges?.length);
   const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
   const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'

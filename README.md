@@ -49,6 +49,8 @@ Choose `before.json` under **Before** and your working `package-lock.json` under
 
 Press `/` to search by package, version, installation path or ancestor. Exact package names appear first. Use **Exact name** to exclude path matches, or **Actual package** to find the underlying package across aliases. Type `@folio/export@3.4.1` to open the old version in the sample. The arrow keys move through the list.
 
+**Try a version that disappeared.** In the [main demo](https://locktrail.dexa-8215.chatgpt.site/), choose **Explore** and search for `color-math@2.0.0`. The example lockfile records 2.3.1 and 1.8.0. Choose **Show all copies by name** and select 1.8.0 to see why `test-pilot` still uses it. If a filter hides the exact version, **Show exact matches** clears the other filters and keeps your version. These shortcuts are in the live demo and the viewer on `main`.
+
 When comparing local files, **Explore** opens the newer file. **Compare** returns to your selection, search and filters. A saved standalone comparison contains only the changes. Open the newer lockfile to explore its complete inventory.
 
 **Changed requests** appear above the installation list. Locktrail compares the effective request in the root project or a linked workspace when the dependency type, package, install path and known version stay the same. It compares the request text after trimming surrounding whitespace. Two different expressions can allow the same versions. Changes in third-party packages’ own ranges are outside this check.
@@ -285,6 +287,8 @@ if (fails(report, ['script', 'source'])) process.exitCode = 1;
 Both JSON formats include `schemaVersion`, `mode` and `totals`. A [comparison](test/precision.test.js) adds `before`, `after` and `changes`. An [inventory](test/explorer.test.js) adds `project` and `packages`. The `multiple` count measures installations, so one package installed at two different versions contributes two.
 
 Each installation has a `copyCount` across all versions of the underlying package. For removed rows, `remaining` includes the total copy count, distinct version count, up to four version strings and the number with unknown versions. The display limit keeps repeated summaries small. With `--why`, `packages` and `totals` cover matching copies, while `project.count` and diagnostics cover the whole file. Name matching ignores case and version matching is literal.
+
+On `main`, try `node bin/locktrail.js --demo --why color-math@2.0.0` from the repository root. When an exact version has no matches but the name or alias exists, `otherVersions` summarizes those copies separately, with up to four distinct package and version pairs. Omit the version to trace them. A copy without a recorded version cannot confirm whether the requested version is gone.
 
 When present, [`requestChanges`](test/requests.test.js) lists edits separately from `changes` and `totals`. Each item records the requesting folder (`parent`, empty for the root), dependency name, kind, installation path, locked version and the `before` and `after` requests. A hidden request is `null`. An alias also includes the actual `package` name.
 

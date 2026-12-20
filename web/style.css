@@ -138,7 +138,7 @@ kbd { font: 12px/1 var(--mono); border: 1px solid var(--line); padding: 4px 6px;
 .flag .icon { width: 14px; height: 14px; fill: currentColor; stroke-width: 1.6; }
 .status { justify-self: start; display: flex; align-items: center; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 .status .icon { width: 14px; height: 14px; margin-right: 5px; stroke-width: 2; }
-.empty { color: var(--muted); padding: 45px 15px; text-align: center; font-size: 14px; }
+.empty { overflow-wrap: anywhere; color: var(--muted); padding: 45px 15px; text-align: center; font-size: 14px; }
 .empty > .icon { width: 26px; height: 26px; }
 .empty h3 { color: var(--ink); margin: 10px 0 4px; }
 .empty button { display: block; margin: 14px auto 0; }

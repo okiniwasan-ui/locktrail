@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AuTDCpUl/7zJGZ1I0LRcsvuI2JVZyoQdjK5a4dOPbkA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0NFsKSt5YEiVqAAdF58kKvySarSWe2mQhhX2qTUc4O0='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locktrail · npm dependency review</title>
 <style>:root {
@@ -145,7 +145,7 @@ kbd { font: 12px/1 var(--mono); border: 1px solid var(--line); padding: 4px 6px;
 .flag .icon { width: 14px; height: 14px; fill: currentColor; stroke-width: 1.6; }
 .status { justify-self: start; display: flex; align-items: center; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 .status .icon { width: 14px; height: 14px; margin-right: 5px; stroke-width: 2; }
-.empty { color: var(--muted); padding: 45px 15px; text-align: center; font-size: 14px; }
+.empty { overflow-wrap: anywhere; color: var(--muted); padding: 45px 15px; text-align: center; font-size: 14px; }
 .empty > .icon { width: 26px; height: 26px; }
 .empty h3 { color: var(--ink); margin: 10px 0 4px; }
 .empty button { display: block; margin: 14px auto 0; }
@@ -951,6 +951,19 @@ function matchesPackage(item, { name, version }, targetOnly = false) {
   return item.package.toLowerCase() === name || (!targetOnly && item.name.toLowerCase() === name);
 }
 
+// Summarize exact name matches without tracing unrelated copies. Keep alias
+// targets visible and never treat a missing version as evidence of removal.
+function versionSummary(items) {
+  const versions = new Set();
+  let unknown = 0;
+  for (const item of items) {
+    if (item.version) versions.add(item.package + '@' + item.version);
+    else unknown++;
+  }
+  return { count: items.length, unknown, versionCount: versions.size,
+    versions: [...versions].slice(0, 4) };
+}
+
 
 
 
@@ -1139,10 +1152,17 @@ function explore(lock, { why } = {}) {
   const query = why === undefined ? null : packageQuery(why);
   if (query && !query.name) throw new Error('Provide a package name or name@version.');
   const packages = [];
+  const alternatives = [];
+  const nameOnly = query?.version === undefined ? null : { name: query.name };
   for (const node of installed.values()) {
-    if (query && !matchesPackage({
-      name: node.name, package: node.info.name || node.name, version: node.info.version,
-    }, query)) continue;
+    if (query) {
+      const item = { name: node.name, package: node.info.name || node.name, version: node.info.version };
+      if (!matchesPackage(item, nameOnly || query)) continue;
+      if (nameOnly && item.version !== query.version) {
+        if (!packages.length) alternatives.push(item);
+        continue;
+      }
+    }
     packages.push(snapshot(node));
   }
   const totals = { direct: 0, indirect: 0, untraced: 0, dev: 0, scripts: 0, multiple: 0 };
@@ -1154,7 +1174,8 @@ function explore(lock, { why } = {}) {
   }
   packages.sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.path, b.path));
   return { schemaVersion: 1, mode: 'explore', project, totals, packages,
-    ...(query && { why: why.trim() }) };
+    ...(query && { why: why.trim() }),
+    ...(!packages.length && alternatives.length && { otherVersions: versionSummary(alternatives) }) };
 }
 
 const policies = ['any', 'added', 'major', 'script', 'source', 'alias', 'downgrade'];
@@ -1167,6 +1188,7 @@ function fails(report, rules) {
   return report.changes.some(c =>
     rules.some(rule => rule === 'any' || rule === c.type || c.flags.includes(rule)));
 }
+
 
 
 
@@ -1364,7 +1386,20 @@ function requestLines(report, limit, md = false) {
   return lines;
 }
 
-function emptyText(report) {
+function versionHint(summary, targetOnly = false) {
+  const count = summary.count === 1 ? '1 copy' : summary.count + ' copies';
+  return `Found ${count} by ${targetOnly ? 'actual package' : 'name or alias'} · ${remainingVersions(summary)}`;
+}
+
+function emptyText(report, md = false) {
+  if (report.otherVersions) {
+    const { name } = packageQuery(report.why);
+    const hint = versionHint(report.otherVersions);
+    const safeName = /^(?:@[a-z0-9._-]+\/)?[a-z0-9_][a-z0-9._-]*$/.test(name);
+    const option = safeName ? '--why ' + name : '--why';
+    return 'No exact version match. ' + (md ? inline(hint) : hint) +
+      '. Run ' + (md ? inline(option) : option) + ' without the version to trace the copies.';
+  }
   if (report.requestChanges?.length) return Object.values(report.totals).some(Boolean)
     ? 'No installation changes in this selection.' : 'No installation changes detected.';
   if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
@@ -1400,7 +1435,7 @@ function markdown(report, limit = Infinity) {
   const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
   if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
-  if (!rows.length) return [...lines, emptyText(report), ...requestLines(report, limit, true), ''].join('\n');
+  if (!rows.length) return [...lines, emptyText(report, true), ...requestLines(report, limit, true), ''].join('\n');
   lines.push(`| ${inventory ? 'Scope' : 'Change'} | Package | Version | Route from project | Review |`,
     '|---|---|---|---|---|');
   for (const { type, item, version, previousPath, details, lines: routes } of rows) {
@@ -1471,6 +1506,19 @@ function matchesEntry(item, input, match = '') {
   return [item.package, item.path, item.version, item.name].some(contains) ||
     item.parents.some(parent => contains(parent.name)) ||
     item.trails.some(steps => steps.some(step => contains(step.name)));
+}
+
+// Only use a complete inventory here. An empty filtered list may hide
+// an exact hit, in which case keep the version and clear the other filters.
+function recoverVersion(packages, query, match) {
+  const spec = packageQuery(query);
+  if (!spec.version) return null;
+  const target = match === 'target';
+  const nameOnly = { name: spec.name };
+  const copies = packages.filter(item => matchesPackage(item, nameOnly, target));
+  if (!copies.length) return null;
+  if (copies.some(item => item.version === spec.version)) return { query, match };
+  return { query: spec.name, match: target ? 'target' : 'exact', summary: versionSummary(copies) };
 }
 
 function filterRows(rows, { query = '', match = '', group = 'all', usage = '', scope = '', reason = '', sort = '' } = {}) {
@@ -2290,6 +2338,21 @@ function filter(state = {}) {
 
 function emptyState() {
   const box = el('div', 'empty');
+  if (inventory && versioned) {
+    const retry = recoverVersion(report.packages, $('#query').value.trim(), $('#match').value);
+    if (retry) {
+      const title = retry.summary ? 'No exact version match' : 'Filters hide this version';
+      const hint = retry.summary ? versionHint(retry.summary, retry.match === 'target')
+        : 'The lockfile contains this version. Clear the other filters to see it.';
+      const action = el('button', '', retry.summary ? 'Show all copies by name' : 'Show exact matches');
+      action.onclick = () => {
+        applyView({ query: retry.query, match: retry.match });
+        showMatches();
+      };
+      box.append(symbol('search'), el('h3', '', title), el('p', '', hint), action);
+      return box;
+    }
+  }
   const hasFilters = rows.length > 0 || Boolean(report.requestChanges?.length);
   const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
   const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'

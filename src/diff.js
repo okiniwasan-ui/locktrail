@@ -1,6 +1,6 @@
 import { graph, trace, requesters } from './graph.js';
 import { versionDelta } from './version.js';
-import { matchesPackage, packageQuery } from './query.js';
+import { matchesPackage, packageQuery, versionSummary } from './query.js';
 
 function snapshot(node) {
   if (!node) return null;
@@ -186,10 +186,17 @@ export function explore(lock, { why } = {}) {
   const query = why === undefined ? null : packageQuery(why);
   if (query && !query.name) throw new Error('Provide a package name or name@version.');
   const packages = [];
+  const alternatives = [];
+  const nameOnly = query?.version === undefined ? null : { name: query.name };
   for (const node of installed.values()) {
-    if (query && !matchesPackage({
-      name: node.name, package: node.info.name || node.name, version: node.info.version,
-    }, query)) continue;
+    if (query) {
+      const item = { name: node.name, package: node.info.name || node.name, version: node.info.version };
+      if (!matchesPackage(item, nameOnly || query)) continue;
+      if (nameOnly && item.version !== query.version) {
+        if (!packages.length) alternatives.push(item);
+        continue;
+      }
+    }
     packages.push(snapshot(node));
   }
   const totals = { direct: 0, indirect: 0, untraced: 0, dev: 0, scripts: 0, multiple: 0 };
@@ -201,7 +208,8 @@ export function explore(lock, { why } = {}) {
   }
   packages.sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.path, b.path));
   return { schemaVersion: 1, mode: 'explore', project, totals, packages,
-    ...(query && { why: why.trim() }) };
+    ...(query && { why: why.trim() }),
+    ...(!packages.length && alternatives.length && { otherVersions: versionSummary(alternatives) }) };
 }
 
 export const policies = ['any', 'added', 'major', 'script', 'source', 'alias', 'downgrade'];

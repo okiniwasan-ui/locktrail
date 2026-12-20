@@ -1,5 +1,5 @@
 import { scopeOf } from '../src/diff.js';
-import { matchesPackage, packageQuery } from '../src/query.js';
+import { matchesPackage, packageQuery, versionSummary } from '../src/query.js';
 import { clean, deltaLabel, markdown } from '../src/format.js';
 
 // Wrap only the rows displayed in the UI. Downloads keep the CLI schema.
@@ -55,6 +55,19 @@ export function matchesEntry(item, input, match = '') {
   return [item.package, item.path, item.version, item.name].some(contains) ||
     item.parents.some(parent => contains(parent.name)) ||
     item.trails.some(steps => steps.some(step => contains(step.name)));
+}
+
+// Only use a complete inventory here. An empty filtered list may hide
+// an exact hit, in which case keep the version and clear the other filters.
+export function recoverVersion(packages, query, match) {
+  const spec = packageQuery(query);
+  if (!spec.version) return null;
+  const target = match === 'target';
+  const nameOnly = { name: spec.name };
+  const copies = packages.filter(item => matchesPackage(item, nameOnly, target));
+  if (!copies.length) return null;
+  if (copies.some(item => item.version === spec.version)) return { query, match };
+  return { query: spec.name, match: target ? 'target' : 'exact', summary: versionSummary(copies) };
 }
 
 export function filterRows(rows, { query = '', match = '', group = 'all', usage = '', scope = '', reason = '', sort = '' } = {}) {

@@ -450,6 +450,7 @@ test('policy summaries distinguish matches outside the limit without leaking hid
     assert.equal(limited.status, 1, limited.stderr);
     assert.match(limited.stdout, /Policy failed · script, major, downgrade\n/);
     assert.match(limited.stdout, /Matches only beyond the row limit · major, downgrade\n/);
+    assert.match(limited.stdout, /add --only-failures/);
     assert.doesNotMatch(limited.stdout, /test-pilot|Major upgrade/);
     const pass = invoke([...args, '--fail-on', 'alias', '--fail-on', 'source']);
     assert.equal(pass.status, 0);
@@ -545,4 +546,52 @@ test('the action identifies a first lockfile and still enforces policy', { skip:
   assert.match(body, /11 added/);
   assert.match(body, /New install script/);
   assert.match(body, /Policy failed · script/);
+});
+
+test('--only-failures selects matching installations before limiting text and Markdown', t => {
+  const { sub } = repo(t);
+  execFileSync('git', ['add', 'package-lock.json'], { cwd: sub });
+  for (const format of ['text', 'markdown']) {
+    const args = ['--staged', '--only-failures', '--limit', '1', '-f', format];
+    const result = invoke([...args, '--fail-on', 'downgrade'], sub);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout, /Policy matches · 1 of 10 installation changes/);
+    assert.match(result.stdout, /test-pilot.*4\.6\.2 → 4\.6\.1/);
+    assert.match(result.stdout, /Policy failed · downgrade/);
+    assert.doesNotMatch(result.stdout, /pixel-engine|tiny-router|beyond the row limit/);
+
+    const combined = invoke([...args, '--fail-on', 'added,script', '--fail-on', 'downgrade'], sub);
+    assert.equal(combined.status, 1, combined.stderr);
+    assert.match(combined.stdout, /Policy matches · 5 of 10 installation changes/);
+    assert.match(combined.stdout, /pixel-engine/);
+    assert.match(combined.stdout, /Showing 1 of 5 changes/);
+    assert.match(combined.stdout, /Matches only beyond the row limit · downgrade\n/);
+    assert.doesNotMatch(combined.stdout, /test-pilot|tiny-router|add --only-failures/);
+  }
+});
+
+test('--only-failures distinguishes a passing policy from an unchanged lockfile', t => {
+  const dir = temp(t);
+  const [before, after] = demo();
+  after.packages[''].dependencies.absent = '1.0.0';
+  writeFileSync(join(dir, 'before'), JSON.stringify(before));
+  writeFileSync(join(dir, 'after'), JSON.stringify(after));
+  for (const format of ['text', 'markdown']) {
+    const result = invoke(['before', 'after', '--only-failures', '--fail-on', 'source', '-f', format], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /No policy matches · source/);
+    assert.match(result.stdout, /10 installation changes/);
+    assert.match(result.stdout, /After has 1 unresolved dependency request/);
+    assert.doesNotMatch(result.stdout, /No dependency changes|Policy failed|pixel-engine|tiny-router/);
+  }
+});
+
+test('--only-failures requires a comparison, valid policy and human-readable rows', () => {
+  for (const options of [[], ['--why', 'foo'], ['--fail-on', 'script,bad'],
+    ['--fail-on', 'any', '-f', 'json'], ['--fail-on', 'any', '-f', 'html']]) {
+    const result = invoke(['--demo', '--only-failures', ...options]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--only-failures requires|Unknown --fail-on rule/);
+    assert.equal(result.stdout, '');
+  }
 });

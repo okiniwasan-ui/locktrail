@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { compare, explore, fails, markdown, text } from '../src/index.js';
-import { clean } from '../src/format.js';
+import { clean, diagnostics } from '../src/format.js';
 import { demo, fromGit, readLock } from '../src/input.js';
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -32,6 +32,7 @@ Options
       --limit N         Cap displayed text or Markdown rows
       --fail-on RULES   Repeat or separate with commas. Any matching rule fails the review.
                         Rules: any, added, script, source, alias, major, downgrade
+      --only-failures   Show only --fail-on matches before applying --limit (text or markdown)
       --explore         Inspect one snapshot from disk, --staged or --at REF
       --why NAME        Find an exact name or alias. HTML opens the full file filtered.
   -v, --version         Show the installed version
@@ -55,6 +56,7 @@ async function run() {
       at: { type: 'string' },
       format: { type: 'string', short: 'f', default: 'text' },
       limit: { type: 'string' },
+      'only-failures': { type: 'boolean' },
       'fail-on': { type: 'string', multiple: true },
     },
     allowPositionals: true,
@@ -96,6 +98,10 @@ async function run() {
     throw new Error('--limit requires a positive integer and text or markdown output.');
   }
   const rules = new Set((values['fail-on'] ?? []).flatMap(list => list.split(',').map(s => s.trim())));
+  const onlyFailures = values['only-failures'];
+  if (onlyFailures && (!rules.size || !['text', 'markdown'].includes(format))) {
+    throw new Error('--only-failures requires --fail-on and text or markdown output.');
+  }
   const locks = values.demo ? demo()
     : values.explore && !gitSource ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
     : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
@@ -119,16 +125,36 @@ async function run() {
       alternate: values.demo ? (values.explore ? compare(...locks) : explore(locks[1])) : null,
     });
   } else {
-    output = (format === 'markdown' ? markdown : text)(report, limit);
+    const render = format === 'markdown' ? markdown : text;
+    // Each installation appears once even if it matches several rules.
+    const display = onlyFailures ? {
+      ...report,
+      changes: matched.length ? report.changes.filter(change =>
+        fails({ mode: 'compare', changes: [change] }, matched)) : [],
+      requestChanges: undefined,
+    } : report;
+    if (onlyFailures) {
+      const count = report.changes.length;
+      const total = count + ' installation change' + (count === 1 ? '' : 's');
+      output = matched.length
+        ? `Policy matches · ${display.changes.length} of ${total}. Totals cover the full comparison.\n\n` + render(display, limit)
+        : ['Locktrail · No policy matches · ' + [...rules].join(', '),
+          `Checked ${total}.`, ...diagnostics(report)].join('\n') + '\n';
+    } else {
+      output = render(report, limit);
+    }
     if (missingBase) {
       output += '\nNo lockfile at this path in the base commit. All installations count as additions. If the file moved, use --base-path instead.\n';
     }
     if (matched.length) {
       output += '\nPolicy failed · ' + matched.join(', ') + '\n';
-      if (limit < report.changes.length) {
-        const visible = { ...report, changes: report.changes.slice(0, limit) };
+      if (limit < display.changes.length) {
+        const visible = { ...display, changes: display.changes.slice(0, limit) };
         const hidden = matched.filter(rule => !fails(visible, [rule]));
-        if (hidden.length) output += '\nMatches only beyond the row limit · ' + hidden.join(', ') + '\n';
+        if (hidden.length) {
+          output += '\nMatches only beyond the row limit · ' + hidden.join(', ') + '\n';
+          if (!onlyFailures) output += 'In the CLI, add --only-failures to filter before the row limit.\n';
+        }
       }
     }
   }

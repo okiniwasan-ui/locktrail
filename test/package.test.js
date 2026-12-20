@@ -29,6 +29,8 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   const run = (...args) => npm('exec', '--yes', '--', './' + archive.filename, ...args);
   assert.equal(run('--version').trim(), archive.version);
   assert.match(run('--demo', '--why', 'color-math@1.8.0'), /test-pilot \[dev\] → color-math/);
+  assert.throws(() => run('--demo', '--limit', '1', '--fail-on', 'downgrade', '--only-failures'),
+    error => error.status === 1 && /test-pilot.*4\.6\.2 → 4\.6\.1/.test(error.stdout));
   const miss = run('--demo', '--why', 'color-math@2.0.0');
   assert.match(miss, /0 of 11 installations/);
   assert.match(miss, /color-math@2.3.1, color-math@1.8.0/);

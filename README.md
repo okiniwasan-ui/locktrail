@@ -142,6 +142,7 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
 | `--limit N` | Limit text or Markdown rows. Installation changes take priority, then request edits fill the remaining space. |
 | `--fail-on RULES` | Repeat the option or separate rules with commas. Any match returns exit code 1. No rules by default. |
+| `--only-failures` (main only) | Show only installation changes matching `--fail-on` in text or Markdown. Apply `--limit` after filtering. |
 | `--demo` | Review the included example without a Git checkout. |
 
 The exit code is **0** for success, **1** for a matching policy or **2** for an input or usage error. A search without matches returns 0 and an empty result. A policy match still produces the report. The `--base` and `--fail-on` options only apply to comparisons.
@@ -153,6 +154,16 @@ locktrail --demo --limit 1 --fail-on downgrade --fail-on source
 ```
 
 The first row shows a new install script. The command still exits with 1 because a later row contains a downgrade. Text and Markdown reports name the rules that failed and identify any whose matches are all outside the row limit. Remove `--limit` to see the affected packages, or increase `limit` in the GitHub Action. JSON and HTML keep their normal format.
+
+### Which package caused the check to fail?
+
+From a checkout of **Locktrail’s main branch**, run this example with Node.js 20 or newer. The v0.4.0 download predates `--only-failures`.
+
+```sh
+node bin/locktrail.js --demo --limit 1 --fail-on downgrade --only-failures
+```
+
+The single row now shows `test-pilot` dropping from 4.6.2 to 4.6.1. Exit code 1 is expected. To check your own update, replace `--demo` with the paths to your before and after lockfiles. Omit `--limit 1` to see every match. The totals still cover the full comparison. Edits to dependency requests that keep the same locked version are excluded from this view.
 
 ### Which copy am I reviewing?
 

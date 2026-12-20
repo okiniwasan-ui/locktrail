@@ -31,6 +31,12 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   assert.match(run('--demo', '--why', 'color-math@1.8.0'), /test-pilot \[dev\] → color-math/);
   assert.throws(() => run('--demo', '--limit', '1', '--fail-on', 'downgrade', '--only-failures'),
     error => error.status === 1 && /test-pilot.*4\.6\.2 → 4\.6\.1/.test(error.stdout));
+  const partial = join(root, 'examples', 'partial');
+  for (const name of ['before.json', 'after.json']) {
+    assert.ok(archive.files.some(file => file.path === 'examples/partial/' + name));
+  }
+  assert.match(run('--remaining', join(partial, 'before.json'), join(partial, 'after.json')), /preview → color-math/);
+  assert.match(run('--demo', '--remaining'), /No confirmed matches/);
   const miss = run('--demo', '--why', 'color-math@2.0.0');
   assert.match(miss, /0 of 11 installations/);
   assert.match(miss, /color-math@2.3.1, color-math@1.8.0/);

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { compare, explore, fails, markdown, text } from '../src/index.js';
 import { clean, diagnostics } from '../src/format.js';
 import { demo, fromGit, readLock } from '../src/input.js';
+import { remainingReport } from '../src/remaining.js';
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const help = `Locktrail ${version} — explain npm lockfile changes
@@ -17,6 +18,8 @@ Usage
   locktrail --staged [package-lock.json]      Review exactly what is staged against HEAD
   locktrail --base REF --at REF [FILE]        Compare two commits without checking them out
   locktrail BEFORE.json AFTER.json            Compare two local files
+  locktrail --remaining BEFORE.json AFTER.json
+                                             Trace copies of updated or removed versions that remain
   locktrail --explore [package-lock.json]     Trace every installed copy in one file
   locktrail --why NAME [package-lock.json]    Show what brings in NAME or NAME@VERSION
   locktrail --demo                            Use the included example
@@ -30,6 +33,7 @@ Options
       --at REF          Read a Git revision in place of the working file
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
+      --remaining       List matching paths in the newer lockfile (text or markdown, no policies)
       --fail-on RULES   Repeat or separate with commas. Any matching rule fails the review.
                         Rules: any, added, script, source, alias, major, downgrade
       --only-failures   Show only --fail-on matches before applying --limit (text or markdown)
@@ -57,6 +61,7 @@ async function run() {
       format: { type: 'string', short: 'f', default: 'text' },
       limit: { type: 'string' },
       'only-failures': { type: 'boolean' },
+      remaining: { type: 'boolean' },
       'fail-on': { type: 'string', multiple: true },
     },
     allowPositionals: true,
@@ -70,6 +75,10 @@ async function run() {
   }
   const basePath = values['base-path'];
   const allowMissingBase = values['allow-missing-base'];
+  if (values.remaining && (values.explore || allowMissingBase || values['fail-on'] || values['only-failures'] ||
+      !['text', 'markdown'].includes(values.format))) {
+    throw new Error('--remaining requires a text or markdown comparison without --fail-on, --only-failures or --allow-missing-base.');
+  }
   if (allowMissingBase && (basePath !== undefined || values.demo || values.explore || paths.length > 1)) {
     throw new Error('--allow-missing-base requires a Git comparison without --base-path.');
   }
@@ -113,6 +122,9 @@ async function run() {
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
     : compare(...locks);
+  if (values.remaining) {
+    return process.stdout.write(remainingReport(report, locks[1], limit, format === 'markdown'));
+  }
   // Check every rule, even after a hit, so a later typo is still an error.
   const matched = [...rules].filter(rule => fails(report, [rule]));
   let output;

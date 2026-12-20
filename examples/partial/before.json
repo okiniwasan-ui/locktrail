@@ -1,0 +1,11 @@
+{
+  "lockfileVersion": 3,
+  "packages": {
+    "": { "name": "palette", "dependencies": { "color-math": "^1.8.0", "preview": "1", "exporter": "1" } },
+    "node_modules/color-math": { "version": "1.8.0" },
+    "node_modules/preview": { "version": "1.0.0", "dependencies": { "color-math": "^1.8.0" } },
+    "node_modules/preview/node_modules/color-math": { "version": "1.8.0" },
+    "node_modules/exporter": { "version": "1.0.0", "dependencies": { "color-math": "^1.8.0" } },
+    "node_modules/exporter/node_modules/color-math": { "version": "1.8.0" }
+  }
+}

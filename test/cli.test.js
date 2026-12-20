@@ -39,6 +39,61 @@ function repo(t) {
   return { dir, sub };
 }
 
+test('--remaining traces each surviving path once across updates and removals', () => {
+  for (const format of ['text', 'markdown']) {
+    const result = invoke(['--remaining', 'examples/partial/before.json', 'examples/partial/after.json', '-f', format]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /color-math@1\.8\.0 · 3 → 1 copy/);
+    assert.match(result.stdout, /preview → color-math/);
+    assert.equal(result.stdout.match(/node_modules\/preview\/node_modules\/color-math/g)?.length, 1);
+    assert.doesNotMatch(result.stdout, /exporter|2\.3\.1/);
+  }
+});
+
+test('--remaining uses the staged target, actual package and exact version before limiting paths', t => {
+  const { sub } = repo(t);
+  const path = join(sub, 'package-lock.json');
+  const [, target] = demo();
+  const p = target.packages;
+  p[''].dependencies.legacy = 'npm:color-math@2.0.0';
+  p['node_modules/legacy'] = { name: 'color-math', version: '2.0.0' };
+  p['node_modules/other'] = { name: 'color-math', version: '2.0.0', dev: true };
+  p['node_modules/alias/node_modules/color-math'] = { name: 'different', version: '2.0.0' };
+  writeFileSync(path, JSON.stringify(target));
+  execFileSync('git', ['add', 'package-lock.json'], { cwd: sub });
+  rmSync(path);
+  const result = invoke(['--staged', '--remaining'], sub);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /color-math@2\.0\.0 · 1 → 2 copies/);
+  assert.match(result.stdout, /node_modules\/legacy/);
+  assert.match(result.stdout, /node_modules\/other/);
+  assert.match(result.stdout, /No root route found/);
+  assert.doesNotMatch(result.stdout, /different|node_modules\/alias|1\.8\.0/);
+  const limited = invoke(['--staged', '--remaining', '--limit', '1'], sub);
+  assert.match(limited.stdout, /Showing 1 of 2/);
+  assert.doesNotMatch(limited.stdout, /node_modules\/other/);
+});
+
+test('--remaining distinguishes unknown versions and preserves comparison warnings', t => {
+  const dir = temp(t);
+  const [before, after] = demo();
+  after.packages['node_modules/mystery'] = { name: 'color-math' };
+  after.packages[''].dependencies.absent = '*';
+  writeFileSync(join(dir, 'old'), JSON.stringify(before));
+  writeFileSync(join(dir, 'new'), JSON.stringify(after));
+  const result = invoke(['old', 'new', '--remaining'], dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /No confirmed matches/);
+  assert.match(result.stdout, /unknown version/);
+  assert.match(result.stdout, /After has 1 unresolved/);
+  for (const args of [['--why', 'x'], ['--explore'], ['--fail-on', 'any'], ['-f', 'json'], ['-f', 'html']]) {
+    const invalid = invoke(['--demo', '--remaining', ...args]);
+    assert.equal(invalid.status, 2);
+    assert.match(invalid.stderr, /--remaining/);
+    assert.equal(invalid.stdout, '');
+  }
+});
+
 test('two-file and demo output agree, with predictable exit status', () => {
   const files = invoke(['examples/before.json', 'examples/after.json', '-f', 'json']);
   const sample = invoke(['--demo', '-f', 'json', '--fail-on', 'script']);

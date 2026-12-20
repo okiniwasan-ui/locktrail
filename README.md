@@ -142,6 +142,7 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `-f, --format` | Choose `text`, `markdown`, `json` or `html`. Default is `text`. |
 | `--limit N` | Limit text or Markdown rows. Installation changes take priority, then request edits fill the remaining space. |
 | `--fail-on RULES` | Repeat the option or separate rules with commas. Any match returns exit code 1. No rules by default. |
+| [`--remaining`](#which-dependency-still-brings-in-the-old-version) (main only) | Trace copies of previous versions in the newer lockfile. Use with text or Markdown comparisons and optional `--limit`. |
 | `--only-failures` (main only) | Show only installation changes matching `--fail-on` in text or Markdown. Apply `--limit` after filtering. |
 | `--demo` | Review the included example without a Git checkout. |
 
@@ -154,6 +155,26 @@ locktrail --demo --limit 1 --fail-on downgrade --fail-on source
 ```
 
 The first row shows a new install script. The command still exits with 1 because a later row contains a downgrade. Text and Markdown reports name the rules that failed and identify any whose matches are all outside the row limit. Remove `--limit` to see the affected packages, or increase `limit` in the GitHub Action. JSON and HTML keep their normal format.
+
+### Which dependency still brings in the old version?
+
+Try this small example from a checkout of [Locktrail’s main branch](https://github.com/okiniwasan-ui/locktrail/tree/main) with Node.js 20 or newer. The [v0.4.0 download](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0) predates `--remaining`.
+
+```sh
+node bin/locktrail.js --remaining examples/partial/before.json examples/partial/after.json
+```
+
+The project upgraded its own copy of `color-math` and removed the nested copy under `exporter`. The report shows which of the three original copies is still there.
+
+```text
+color-math@1.8.0 · 3 → 1 copy
+  node_modules/preview/node_modules/color-math
+  preview → color-math
+```
+
+For your own staged update, run `node /path/to/locktrail/bin/locktrail.js --remaining --staged` from the directory containing your lockfile. Replace the path with your checkout location. Omit `--staged` to compare the working file with `HEAD`.
+
+For each updated or removed installation with a known version, Locktrail looks for that exact package and version anywhere in the newer lockfile, including aliases and new paths. Each matching path appears once. Counts cover the whole lockfile even with `--limit`. Missing version data can leave matches unconfirmed. This checks lockfile metadata only. Run policy checks separately.
 
 ### Which package caused the check to fail?
 

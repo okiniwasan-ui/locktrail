@@ -222,7 +222,16 @@ locktrail --base origin/main --allow-missing-base --fail-on script apps/shop/pac
 
 If the path is missing from the base commit, every installation counts as added. The report labels the empty starting point **No base lockfile**. You can also use `--staged` or `--at REF`. Once the base contains the file, the same command compares it normally.
 
-The base commit must exist. Missing targets, invalid lockfiles and unreadable Git objects still fail. Before the first commit in a new repository, use `--staged --explore` for an inventory. For a rename, use `--base-path` instead. The two flags cannot be combined.
+The base commit must exist. Missing targets, invalid lockfiles and unreadable Git objects still fail. For a rename, use `--base-path` instead. The two flags cannot be combined.
+
+**No first commit yet?** From the folder containing your lockfile, trace a package directly. Replace `zod` with a dependency from your project. The second command reads the copy saved by `git add`, even if you have edited the file since.
+
+```sh
+locktrail --why zod
+locktrail --why zod --staged
+```
+
+Use `--explore` in place of `--why zod` for the full inventory. These commands inspect one snapshot. To check for changes or enforce comparison rules, you need a baseline.
 
 ### Rules
 

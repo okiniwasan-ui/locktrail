@@ -470,6 +470,52 @@ test('a staged pin survives JSON, HTML and Markdown without tripping installatio
   assert.deepEqual(data.report, json);
 });
 
+test('a missing baseline gives mode-specific recovery without silently approving additions', t => {
+  const { dir } = repo(t);
+  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+  const path = 'package-lock.json';
+  writeFileSync(join(dir, path), JSON.stringify(demo()[1]));
+  git('add', path);
+  function error(...args) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2, result.stdout);
+    assert.equal(result.stdout, '');
+    return result.stderr;
+  }
+  for (const args of [[], ['--staged', '--fail-on', 'script']]) {
+    const message = error(...args);
+    assert.match(message, /package-lock\.json.*absent.*base commit/);
+    assert.match(message, /--base-path/);
+    assert.match(message, /--allow-missing-base/);
+    assert.doesNotMatch(message, /32 MiB/);
+  }
+  assert.match(error('--staged'), /--explore --staged/);
+  assert.match(error('--remaining'), /--base-path/);
+  assert.doesNotMatch(error('--remaining'), /--allow-missing-base/);
+  assert.doesNotMatch(error('--base-path', 'wrong.json'), /--allow-missing-base/);
+  for (const args of [['--base', 'bad-ref'], ['--at', 'HEAD'], ['--base-path', 'app folder']]) {
+    assert.doesNotMatch(error(...args), /absent|--allow-missing-base/);
+  }
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'new lockfile');
+  assert.match(error('--base', 'HEAD^', '--at', 'HEAD'), /--explore --at REF/);
+});
+
+test('before the first Git commit, suggest inspecting the requested snapshot', t => {
+  const dir = temp(t);
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  execFileSync('git', ['add', 'package-lock.json'], { cwd: dir });
+  for (const args of [[], ['--staged']]) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /first commit/);
+    assert.match(result.stderr, args.length ? /--explore --staged/ : /--explore\b/);
+    assert.doesNotMatch(result.stderr, /--allow-missing-base/);
+    assert.equal(invoke(['--explore', ...args], dir).status, 0);
+  }
+});
+
 test('a moved lockfile uses the explicit base path for disk, index and commit reviews', t => {
   const { dir, sub } = repo(t);
   const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });

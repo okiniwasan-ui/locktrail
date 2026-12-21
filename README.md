@@ -176,6 +176,10 @@ For your own staged update, run `node /path/to/locktrail/bin/locktrail.js --rema
 
 For each updated or removed installation with a known version, Locktrail looks for that exact package and version anywhere in the newer lockfile, including aliases and new paths. Each matching path appears once. Counts cover the whole lockfile even with `--limit`. Missing version data can leave matches unconfirmed. This checks lockfile metadata only. Run policy checks separately.
 
+**Why can the report be empty when an older copy is still present?** Try `node bin/locktrail.js --demo --remaining`. The sample changed `color-math@2.0.0` to `2.3.1`, and no copy of `2.0.0` remains. The separate `1.8.0` copy never changed. Run `node bin/locktrail.js --demo --why color-math` to see both current versions. For your project, omit `--demo` and substitute the package name.
+
+If no installations were updated or removed, check the comparison inputs. For a committed update, try `--base HEAD^ --at HEAD`. If Locktrail says it skipped installations with missing versions, the lockfiles alone cannot settle those matches.
+
 ### Which package caused the check to fail?
 
 From a checkout of **Locktrail’s main branch**, run this example with Node.js 20 or newer. The v0.4.0 download predates `--only-failures`.

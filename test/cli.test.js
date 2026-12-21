@@ -39,6 +39,53 @@ function repo(t) {
   return { dir, sub };
 }
 
+test('--remaining distinguishes unchanged, moved, missing and fully replaced versions', t => {
+  const dir = temp(t);
+  const before = { lockfileVersion: 3, packages: {
+    '': {}, 'node_modules/a': { version: '1.0.0' },
+    'node_modules/b': {}, 'node_modules/c': { version: '1.0.0' },
+  } };
+  const after = structuredClone(before);
+  writeFileSync(join(dir, 'before'), JSON.stringify(before));
+  function check() {
+    writeFileSync(join(dir, 'after'), JSON.stringify(after));
+    const result = invoke(['--remaining', 'before', 'after'], dir);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
+  assert.match(check(), /No installations were updated or removed/);
+  after.packages['node_modules/c/node_modules/a'] = after.packages['node_modules/a'];
+  delete after.packages['node_modules/a'];
+  after.packages['node_modules/c'].dev = true;
+  assert.match(check(), /No installations were updated or removed/);
+  after.packages['node_modules/c'].version = '2.0.0';
+  assert.match(check(), /No confirmed matches/);
+  delete after.packages['node_modules/b'];
+  const missing = check();
+  assert.match(missing, /1 installation had no previous version/);
+  assert.doesNotMatch(missing, /No installations were updated/);
+  after.packages['node_modules/c'].version = '1.0.0';
+  assert.match(check(), /No known previous versions to check/);
+});
+
+test('--remaining follows the previous alias target even when only its name changes', t => {
+  const dir = temp(t);
+  const before = { lockfileVersion: 3, packages: {
+    '': { dependencies: { legacy: 'npm:old@1', old: '1' } },
+    'node_modules/legacy': { name: 'old', version: '1.0.0' },
+    'node_modules/old': { version: '1.0.0' },
+  } };
+  const after = structuredClone(before);
+  after.packages[''].dependencies.legacy = 'npm:new@1';
+  after.packages['node_modules/legacy'].name = 'new';
+  writeFileSync(join(dir, 'before'), JSON.stringify(before));
+  writeFileSync(join(dir, 'after'), JSON.stringify(after));
+  const output = invoke(['--remaining', 'before', 'after'], dir);
+  assert.equal(output.status, 0, output.stderr);
+  assert.match(output.stdout, /old@1\.0\.0 · 2 → 1 copy/);
+  assert.doesNotMatch(output.stdout, /node_modules\/legacy/);
+});
+
 test('--remaining traces each surviving path once across updates and removals', () => {
   for (const format of ['text', 'markdown']) {
     const result = invoke(['--remaining', 'examples/partial/before.json', 'examples/partial/after.json', '-f', format]);

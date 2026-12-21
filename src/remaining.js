@@ -1,34 +1,59 @@
 import { graph, trace } from './graph.js';
+import { pairs } from './diff.js';
 import { bundleHint, clean, diagnostics, lockfileLabels, previousLabel, trailsText } from './format.js';
 
 // Several changed paths may refer to the same previous package and version.
 // Count each target installation once, including unchanged and aliased copies.
-export function remainingReport(report, target, limit, markdown) {
+export function remainingReport(beforeLock, afterLock, limit, markdown) {
+  const before = graph(beforeLock);
+  const after = graph(afterLock);
   const key = (name, version) => JSON.stringify([name, version]);
   const groups = new Map();
   let uncertain = false;
-  for (const change of report.changes) {
-    if (!change.previousVersion) continue;
-    const { package: name, version } = change.before;
-    if (change.previousVersion.unknown) uncertain = true;
-    if (change.previousVersion.after) groups.set(key(name, version), change);
+  let skipped = 0;
+  let count = 0;
+  // Use the same relocation matching as compare(), without building traces
+  // for every changed installation just to discard them before printing.
+  for (const [old, current] of pairs(before.installed, after.installed)) {
+    if (!old) continue;
+    const name = old.info.name || old.name;
+    const version = old.info.version;
+    if (current && name === (current.info.name || current.name) && version === current.info.version) continue;
+    if (!version) {
+      skipped++;
+      continue;
+    }
+    const id = key(name, version);
+    if (groups.has(id)) continue;
+    const copies = after.copies.get(name);
+    const previousVersion = {
+      before: before.copies.get(name).versions.get(version),
+      after: copies?.versions.get(version) || 0,
+      unknown: copies?.unknown || 0,
+    };
+    if (previousVersion.unknown) uncertain = true;
+    count += previousVersion.after;
+    groups.set(id, { before: { package: name, version }, previousVersion });
   }
 
-  const lines = ['Locktrail · Previous versions still recorded in the new lockfile', ...diagnostics(report)];
+  const lines = ['Locktrail · Previous versions still recorded in the new lockfile',
+    ...diagnostics({ before: before.project, after: after.project })];
+  if (skipped) {
+    const noun = skipped === 1 ? 'installation' : 'installations';
+    lines.push(`${skipped} ${noun} had no previous version recorded and could not be checked.`);
+  }
   if (uncertain) {
-    lines.push('Some copies have an unknown version and cannot be counted as exact matches.');
+    lines.push('Some copies in the new lockfile have an unknown version and cannot be counted as exact matches.');
   }
   if (!groups.size) {
-    lines.push('', 'No confirmed matches for previous versions of updated or removed installations.');
+    lines.push('', skipped ? 'No known previous versions to check.' : 'No installations were updated or removed.');
+  } else if (!count) {
+    const noun = groups.size === 1 ? 'version' : 'versions';
+    lines.push('', `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
   } else {
-    // Only trace visible paths. A scan per version would rebuild the entire
-    // target graph for every distinct previous version in a large update.
-    const { installed } = graph(target);
-    let count = 0;
-    for (const change of groups.values()) count += change.previousVersion.after;
     let shown = 0;
     let dev = false;
-    for (const node of installed.values()) {
+    for (const node of after.installed.values()) {
       const change = groups.get(key(node.info.name || node.name, node.info.version));
       if (!change) continue;
       const flags = lockfileLabels(node.info);

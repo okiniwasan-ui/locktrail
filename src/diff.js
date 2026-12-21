@@ -37,7 +37,7 @@ function uniqueUnmatched(from, to) {
 
 // First compare occupied slots. Only pair a relocation when both sides
 // have exactly one unmatched copy of the same install name, target and version.
-function* pairs(before, after) {
+export function* pairs(before, after) {
   const missing = uniqueUnmatched(before, after);
   const fresh = uniqueUnmatched(after, before);
   const moved = new Set();

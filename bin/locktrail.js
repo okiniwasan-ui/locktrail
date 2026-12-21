@@ -119,12 +119,12 @@ async function run() {
   if (missingBase) {
     locks[0] = { lockfileVersion: 3, packages: { '': { name: 'No base lockfile' } } };
   }
+  if (values.remaining) {
+    return process.stdout.write(remainingReport(locks[0], locks[1], limit, format === 'markdown'));
+  }
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })
     : compare(...locks);
-  if (values.remaining) {
-    return process.stdout.write(remainingReport(report, locks[1], limit, format === 'markdown'));
-  }
   // Check every rule, even after a hit, so a later typo is still an error.
   const matched = [...rules].filter(rule => fails(report, [rule]));
   let output;

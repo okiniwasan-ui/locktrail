@@ -38,6 +38,9 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   assert.match(run('--remaining', join(partial, 'before.json'), join(partial, 'after.json')), /preview → color-math/);
   assert.match(run('--demo', '--remaining'), /Checked 6 previous package versions\. No confirmed matches/);
   const current = run('--demo', '--why', 'color-math');
+  const limited = run('--demo', '--why', 'color-math', '--limit', '1');
+  assert.match(limited, /Copies by version · color-math@2\.3\.1 × 1 · color-math@1\.8\.0 × 1/);
+  assert.match(limited, /Showing 1 of 2/);
   assert.match(current, /2\.3\.1/);
   assert.match(current, /1\.8\.0/);
   const miss = run('--demo', '--why', 'color-math@2.0.0');

@@ -156,6 +156,19 @@ locktrail --demo --limit 1 --fail-on downgrade --fail-on source
 
 The first row shows a new install script. The command still exits with 1 because a later row contains a downgrade. Text and Markdown reports name the rules that failed and identify any whose matches are all outside the row limit. Remove `--limit` to see the affected packages, or increase `limit` in the GitHub Action. JSON and HTML keep their normal format.
 
+### How many copies use each version?
+
+From a checkout of [main](https://github.com/okiniwasan-ui/locktrail/tree/main), try these two searches with Node.js 20 or newer. The version counts are new since [v0.4.0](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0).
+
+```sh
+node bin/locktrail.js --demo --why color-math --limit 1
+node bin/locktrail.js --demo --why color-math@1.8.0
+```
+
+The first search shows one installation in detail, but counts both copies in the sample lockfile. One uses 2.3.1 and one uses 1.8.0. The second search traces the older copy to `test-pilot`.
+
+For your own project, replace `--demo` with the path to your `package-lock.json` and substitute a package name. When multiple installations match, text and Markdown reports count them by actual package name and exact version before applying `--limit`. Each installation counts once even if several paths lead to it. The summary shows up to eight groups and labels missing versions as unknown.
+
 ### Which dependency still brings in the old version?
 
 Try this small example from a checkout of [Locktrail’s main branch](https://github.com/okiniwasan-ui/locktrail/tree/main) with Node.js 20 or newer. The [v0.4.0 download](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0) predates `--remaining`.

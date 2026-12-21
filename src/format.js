@@ -133,6 +133,29 @@ function summary(report) {
   return `${t.added} added · ${t.updated} updated · ${t.removed} removed · ${t.moved} moved · ${t.metadata} metadata · ${t.flagged} flagged`;
 }
 
+// Count installations, not routes. A lookup can match both an alias and
+// other installations of its target, so keep actual package names distinct.
+function lookupCounts(report, format) {
+  if (!report.why || report.packages.length < 2) return [];
+  const groups = new Map();
+  for (const { package: name, version } of report.packages) {
+    const key = JSON.stringify([name, version || null]);
+    if (!groups.has(key)) groups.set(key, { name, version, count: 0 });
+    groups.get(key).count++;
+  }
+  const parts = [];
+  for (const { name, version, count } of groups.values()) {
+    const spec = version ? name + '@' + version : name + ' (unknown version)';
+    parts.push(format(spec + ' × ' + count));
+    if (parts.length === 8) break;
+  }
+  if (groups.size > parts.length) {
+    const more = groups.size - parts.length;
+    parts.push('+' + more + (more === 1 ? ' more group' : ' more groups'));
+  }
+  return ['Copies by version · ' + parts.join(' · ')];
+}
+
 function reportRows(report, limit) {
   if (report.mode === 'explore') {
     return report.packages.slice(0, limit).map(entry => ({
@@ -218,7 +241,7 @@ function emptyText(report, md = false) {
 export function text(report, limit = Infinity) {
   const title = report.mode === 'explore' ? clean(report.project.name)
     : `${clean(report.before.name)} → ${clean(report.after.name)}`;
-  const lines = ['Locktrail  ' + title, summary(report), ...diagnostics(report)];
+  const lines = ['Locktrail  ' + title, summary(report), ...lookupCounts(report, clean), ...diagnostics(report)];
   if (report.why) lines.splice(1, 0, 'Package · ' + clean(report.why));
   const rows = reportRows(report, limit);
   if (!rows.length) lines.push('', emptyText(report));
@@ -241,7 +264,10 @@ function inline(value) {
 export function markdown(report, limit = Infinity) {
   const inventory = report.mode === 'explore';
   const title = inventory ? 'package inventory' : 'dependency review';
-  const lines = ['## Locktrail · ' + title, '', summary(report), ...diagnostics(report), ''];
+  const lines = ['## Locktrail · ' + title, '', summary(report)];
+  const counts = lookupCounts(report, inline);
+  if (counts.length) lines.push('', ...counts);
+  lines.push(...diagnostics(report), '');
   if (report.why) lines.splice(2, 0, 'Package · ' + inline(report.why), '');
   const rows = reportRows(report, limit);
   if (!rows.length) return [...lines, emptyText(report, true), ...requestLines(report, limit, true), ''].join('\n');

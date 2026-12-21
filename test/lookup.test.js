@@ -36,6 +36,36 @@ test('a focused inventory traces only matching copies and keeps project size', (
   assert.throws(() => explore(demo()[1], { why: '  ' }), /package name/);
 });
 
+test('focused version counts include hidden rows and separate actual targets and missing versions', () => {
+  const file = lock({
+    'node_modules/a': { name: 'lib', version: '1.0.0' },
+    'node_modules/b/node_modules/lib': { version: '1.0.0' },
+    'node_modules/c/node_modules/lib': { version: '2.0.0' },
+    'node_modules/d/node_modules/lib': {},
+    'node_modules/lib': { name: 'replacement', version: '1.0.0' },
+  });
+  const report = explore(file, { why: 'lib' });
+  for (const render of [text, markdown]) {
+    const output = render(report, 1);
+    assert.match(output, /lib@1\.0\.0 × 2/);
+    assert.match(output, /lib@2\.0\.0 × 1/);
+    assert.match(output, /replacement@1\.0\.0 × 1/);
+    assert.match(output, /lib \(unknown version\) × 1/);
+    assert.match(output, /Showing 1 of 5/);
+    assert.doesNotMatch(output, /node_modules\/c/);
+    assert.doesNotMatch(render(explore(file)), /Copies by version/);
+    assert.doesNotMatch(render(explore(file, { why: 'lib@2.0.0' })), /Copies by version/);
+  }
+});
+
+test('version counts keep untrusted metadata inert and bound long lists', () => {
+  const packages = { 'node_modules/a': { name: 'lib', version: 'abc|\n\x1b`' } };
+  for (let i = 0; i < 9; i++) packages['node_modules/b' + i] = { name: 'lib', version: String(i) };
+  const report = explore(lock(packages), { why: 'lib' });
+  assert.match(text(report, 1), /Copies by version.*abc\|��` × 1.*\+2 more groups/);
+  assert.match(markdown(report, 1), /Copies by version.*abc\\\|��ˋ × 1.*\+2 more groups/);
+});
+
 test('alias names and targets accept exact versions with case-sensitive prereleases', () => {
   const file = lock({
     'node_modules/compat': { version: '1.0.0-rc.A+1', name: '@lib/core' },

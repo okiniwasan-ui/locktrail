@@ -85,6 +85,10 @@ Look for `test-pilot [dev] → color-math`. In this sample, the top-level copy m
 
 **Try your project.** From the folder containing your npm lockfile, run the same command with `--why` and a package name in place of `--demo --why color-math@1.8.0`. For example, use `--why zod` to list every matching copy or `--why zod@3.25.76` to check that exact version. Use `--explore` to list everything. These lookups read your local file without Git or an installed dependency tree.
 
+**If the file won't open**, choose the project's `package-lock.json` beside `package.json`. The manifest lists what you requested. The lockfile records the resolved copies. Locktrail needs npm lockfile v2 or v3 with a root project. Skip the hidden `node_modules/.package-lock.json`, which can lack that root.
+
+On [main](https://github.com/okiniwasan-ui/locktrail/tree/main), the CLI identifies the input when a file has the wrong format. If it reports a merge conflict, check the indicated line in that snapshot. For a staged file, inspect `git diff --cached -- package-lock.json` from the project folder. Editing the working file leaves the staged copy unchanged until you stage it again.
+
 **Install for offline use.** Download [locktrail-0.4.0.tgz](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail-0.4.0.tgz) and run `npm install --offline --ignore-scripts --global ./locktrail-0.4.0.tgz` from the download folder. Then run `locktrail --demo`.
 
 To run from source without installing, clone the release with Git. Git is also needed for reading repository snapshots.

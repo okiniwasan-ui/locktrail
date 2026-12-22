@@ -226,6 +226,51 @@ test('both demo views embed the other mode for offline switching', () => {
   }
 });
 
+test('wrong CLI inputs identify the side and explain which npm file to choose', t => {
+  const dir = temp(t);
+  writeFileSync(join(dir, 'good'), JSON.stringify(demo()[1]));
+  writeFileSync(join(dir, 'manifest'), '{"name":"private-data","dependencies":{}}');
+  writeFileSync(join(dir, 'old'), '{"lockfileVersion":1,"name":"private-data"}');
+  writeFileSync(join(dir, 'hidden'), '{"lockfileVersion":3,"packages":{"node_modules/private-data":{}}}');
+  for (const [args, hint] of [
+    [['--why', 'zod', 'manifest'], /Lockfile.*package-lock\.json.*package\.json/],
+    [['good', 'manifest'], /After file.*package-lock\.json.*package\.json/],
+    [['--remaining', 'old', 'good'], /Before file.*v1.*v2 or v3/],
+    [['good', 'hidden'], /After file.*root.*node_modules/],
+    [['--explore', '.'], /directory.*package-lock\.json/],
+  ]) {
+    const result = invoke(args, dir);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, hint);
+    assert.doesNotMatch(result.stderr, /private-data/);
+  }
+});
+
+test('Git input hints stay with the selected snapshot and keep conflict contents private', t => {
+  const { sub } = repo(t);
+  const file = join(sub, 'package-lock.json');
+  writeFileSync(file, '{"lockfileVersion":1,"name":"private-data"}');
+  execFileSync('git', ['add', 'package-lock.json'], { cwd: sub });
+  writeFileSync(file, '\uFEFF{\r\n<<<<<<< private-data\r\n=======\r\n>>>>>>> other-side\r\n}');
+  for (const [args, hint] of [
+    [['--staged'], /Staged lockfile.*v1/],
+    [[], /Current lockfile.*merge conflict.*line 2/],
+  ]) {
+    const result = invoke(args, sub);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, hint);
+    assert.doesNotMatch(result.stderr, /private-data|other-side/);
+  }
+  writeFileSync(file, JSON.stringify({ ...demo()[1], name: '<<<<<<< private-data' }));
+  assert.equal(invoke(['--explore'], sub).status, 0);
+  execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Legacy snapshot'], { cwd: sub });
+  assert.match(invoke(['--at', 'HEAD', '--explore'], sub).stderr, /Target lockfile.*v1/);
+  assert.match(invoke(['--allow-missing-base'], sub).stderr, /Base lockfile.*v1/);
+});
+
 test('bad options and invalid JSON exit 2 without echoing file fragments', t => {
   const dir = temp(t);
   writeFileSync(join(dir, 'a'), '{"sensitive":');

@@ -28,6 +28,8 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   const [archive] = JSON.parse(npm('pack', root, '--json'));
   const run = (...args) => npm('exec', '--yes', '--', './' + archive.filename, ...args);
   assert.equal(run('--version').trim(), archive.version);
+  assert.throws(() => run('--explore', join(root, 'package.json')),
+    error => error.status === 2 && /Lockfile.*package-lock\.json beside package\.json/.test(error.stderr));
   assert.match(run('--demo', '--why', 'color-math@1.8.0'), /test-pilot \[dev\] → color-math/);
   assert.throws(() => run('--demo', '--limit', '1', '--fail-on', 'downgrade', '--only-failures'),
     error => error.status === 1 && /test-pilot.*4\.6\.2 → 4\.6\.1/.test(error.stdout));

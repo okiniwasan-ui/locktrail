@@ -5,18 +5,45 @@ import { isAbsolute, relative, sep } from 'node:path';
 const maxBytes = 32 * 1024 * 1024;
 
 function parse(data, label) {
+  const source = data.replace(/^\uFEFF/, '');
+  let lock;
   try {
-    return JSON.parse(data.replace(/^\uFEFF/, ''));
+    lock = JSON.parse(source);
   } catch {
     // A JSON parser error may quote sensitive fragments of the input.
-    throw new Error(`${label} is not valid JSON.`);
+    const marker = /^<{7,}(?=[ \t\r\n]|$)/m.exec(source);
+    if (marker) {
+      let line = 1;
+      for (let i = 0; i < marker.index; i++) {
+        if (source[i] === '\n' || (source[i] === '\r' && source[i + 1] !== '\n')) line++;
+      }
+      throw new Error(`${label} is not valid JSON. Check for a merge conflict at line ${line}.`);
+    }
+    throw new Error(`${label} is not valid JSON. Check that the file is complete.`);
   }
+  // Give input-specific guidance while we still know which snapshot this is.
+  if (lock?.lockfileVersion === 1) {
+    throw new Error(`${label} uses npm lockfile v1. Locktrail requires v2 or v3.`);
+  }
+  if (lock?.lockfileVersion === undefined) {
+    throw new Error(`${label} has no lockfile version. Expected an npm lockfile such as package-lock.json beside package.json.`);
+  }
+  if (![2, 3].includes(lock.lockfileVersion)) {
+    throw new Error(`${label} has an unsupported lockfile version. Choose an npm v2 or v3 lockfile.`);
+  }
+  if (!lock.packages?.['']) {
+    throw new Error(`${label} is missing the root project. Choose package-lock.json beside package.json, outside node_modules.`);
+  }
+  return lock;
 }
 
 export function readLock(path, label) {
   const info = statSync(path, { throwIfNoEntry: false });
   if (!info) {
     throw new Error(`${label} not found: ${path}. Check the path or try locktrail --demo for an example.`);
+  }
+  if (info.isDirectory()) {
+    throw new Error(`${label} is a directory. Include the filename, for example ./package-lock.json.`);
   }
   if (!info.isFile() || info.size > maxBytes) {
     throw new Error(`${label} must be a regular file up to 32 MiB.`);

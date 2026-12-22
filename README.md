@@ -197,6 +197,8 @@ For each updated or removed installation with a known version, Locktrail looks f
 
 If no installations were updated or removed, check the comparison inputs. For a committed update, try `--base HEAD^ --at HEAD`. If Locktrail says it skipped installations with missing versions, the lockfiles alone cannot settle those matches.
 
+**Did this update introduce a gap in the dependency paths?** On [main](https://github.com/okiniwasan-ui/locktrail/tree/main) and in the [viewer](https://locktrail.dexa-8215.chatgpt.site/), open **Show unresolved requests** in a comparison or read the CLI warning. Start with **Only after**. Even if both files have the same count, different requests may be unresolved. Locktrail matches the requesting path, dependency name and type. A moved parent can therefore appear on both sides separately. **Only before** can mean the request was dropped. The lockfile alone cannot confirm what was installed on disk. Export JSON for the full lists in `before.unresolved` and `after.unresolved`.
+
 ### Which package caused the check to fail?
 
 From a checkout of **Locktrail’s main branch**, run this example with Node.js 20 or newer. The v0.4.0 download predates `--only-failures`.

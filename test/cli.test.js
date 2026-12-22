@@ -39,6 +39,20 @@ function repo(t) {
   return { dir, sub };
 }
 
+test('equal unresolved counts can hide a different request, even with identical installations', t => {
+  const dir = temp(t);
+  for (const name of ['first', 'second']) {
+    const dependencies = { common: '*', [name]: '*' };
+    writeFileSync(join(dir, name), JSON.stringify({ lockfileVersion: 3, packages: { '': { dependencies } } }));
+  }
+  for (const args of [[], ['-f', 'markdown'], ['--remaining'], ['--fail-on', 'any', '--only-failures']]) {
+    const result = invoke(['first', 'second', ...args], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Unresolved requests · 1 only after · 1 only before · 1 in both/);
+    assert.doesNotMatch(result.stdout, /No dependency changes detected/);
+  }
+});
+
 test('--remaining distinguishes unchanged, moved, missing and fully replaced versions', t => {
   const dir = temp(t);
   const before = { lockfileVersion: 3, packages: {

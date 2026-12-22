@@ -1,4 +1,4 @@
-import { clean, diagnostics, lockfileLabels, notes, requestDelta, requestLabel, versionHint, versions, versionText } from '../src/format.js';
+import { clean, diagnostics, lockfileLabels, notes, requestDelta, requestLabel, unresolvedGroups, versionHint, versions, versionText } from '../src/format.js';
 import { packageQuery } from '../src/query.js';
 import { categories, filterRequests, filterRows, initialSide, recoverVersion, rowsFor, statusLabel } from './view.js';
 import { $, el, press, symbol } from './dom.js';
@@ -54,18 +54,19 @@ function describeProject() {
   $('#installs').textContent = (a ? a.count + ' → ' : '') + b.count + (b.count === 1 ? ' install' : ' installs');
   const alerts = $('#warnings');
   alerts.textContent = '';
-  for (const warning of diagnostics(report)) alerts.append(el('p', '', warning));
+  const groups = unresolvedGroups(report);
+  for (const warning of diagnostics(report, groups)) alerts.append(el('p', '', warning));
   if (a?.unresolved.length || b.unresolved.length) {
     const details = el('details');
-    details.append(el('summary', '', 'Show missing packages'));
-    for (const input of [a, b]) {
-      if (!input?.unresolved.length) continue;
-      const label = !a ? '' : input === a ? 'Before · ' : 'After · ';
-      for (const { name, parent, kind } of input.unresolved.slice(0, 10)) {
-        details.append(el('p', '', label + name + ' (' + kind + ') requested by ' + (parent || 'the project')));
+    details.append(el('summary', '', 'Show unresolved requests'));
+    for (const { label, items } of groups) {
+      if (!items.length) continue;
+      if (label) details.append(el('strong', '', label));
+      for (const { name, parent, kind } of items.slice(0, 10)) {
+        details.append(el('p', '', clean(name) + ' (' + kind + ') requested by ' + clean(parent || 'the project')));
       }
-      if (input.unresolved.length > 10) {
-        details.append(el('p', '', label + 'Showing 10 of ' + input.unresolved.length + '. Export JSON for the full list.'));
+      if (items.length > 10) {
+        details.append(el('p', '', 'Showing 10 of ' + items.length + '. Export JSON for the full list.'));
       }
     }
     alerts.append(details);
@@ -244,10 +245,13 @@ function emptyState() {
     }
   }
   const hasFilters = rows.length > 0 || Boolean(report.requestChanges?.length);
-  const title = hasFilters ? 'No matches found' : inventory ? 'No packages found' : 'No changes detected';
+  const incomplete = !inventory && (report.before.unresolved.length || report.after.unresolved.length);
+  const title = hasFilters ? 'No matches found' : inventory ? 'No packages found'
+    : incomplete ? 'No installation changes detected' : 'No changes detected';
   const hint = hasFilters ? (inventory ? 'Try a shorter name or clear the filters.'
       : 'Compare only shows changes. Look in Explore for unchanged packages.')
     : inventory ? 'This file contains no installed packages to show.'
+    : incomplete ? 'Check the unresolved requests above for differences between the files.'
     : 'The installed packages match on all fields Locktrail checks.';
   box.append(symbol(hasFilters ? 'search' : 'layers'), el('h3', '', title), el('p', '', hint));
   const action = el('button', '', hasFilters ? 'Clear filters' : 'Open files');

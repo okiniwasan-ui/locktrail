@@ -2,7 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compare, fails, markdown, text } from '../src/index.js';
 import { html } from '../src/html.js';
+import { unresolvedGroups } from '../src/format.js';
 import { filterRequests, viewMarkdown } from '../web/view.js';
+
+test('unresolved requests are grouped by parent path, dependency name and kind without reordering JSON', () => {
+  const before = lock('*');
+  before.packages[''].dependencies.shared = '*';
+  before.packages[''].dependencies.moved = '*';
+  before.packages[''].devDependencies = { changed: '*' };
+  const after = lock('*');
+  after.packages[''].dependencies = { tool: '*', shared: '^1', changed: '*' };
+  after.packages['node_modules/tool'].dependencies = { moved: '*' };
+  const report = compare(before, after);
+  const original = structuredClone(report);
+  const groups = unresolvedGroups(report);
+  assert.deepEqual(groups.map(g => g.items.map(r => [r.parent, r.name, r.kind])), [
+    [['', 'changed', 'runtime'], ['node_modules/tool', 'moved', 'runtime']],
+    [['', 'moved', 'runtime'], ['', 'changed', 'dev']],
+    [['', 'shared', 'runtime']],
+  ]);
+  assert.deepEqual(report, original);
+});
 
 function lock(spec, version = '1.3.0') {
   return { lockfileVersion: 3, packages: {

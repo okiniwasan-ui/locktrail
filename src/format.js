@@ -109,13 +109,35 @@ export function parentList(side) {
   }).join(', ') || 'None recorded';
 }
 
-export function diagnostics(report) {
+// Compare recorded requests, not version ranges or inferred install outcomes.
+// graph() emits at most one request per parent path and dependency name.
+export function unresolvedGroups(report) {
+  if (report.mode === 'explore') return [{ label: '', items: report.project.unresolved || [] }];
+  const key = r => JSON.stringify([r.parent, r.name, r.kind]);
+  const before = new Map((report.before.unresolved || []).map(r => [key(r), r]));
+  const added = [], shared = [];
+  for (const request of report.after.unresolved || []) {
+    if (before.delete(key(request))) shared.push(request);
+    else added.push(request);
+  }
+  return [
+    { label: 'Only after', items: added },
+    { label: 'Only before', items: [...before.values()] },
+    { label: 'In both', items: shared },
+  ];
+}
+
+export function diagnostics(report, groups = unresolvedGroups(report)) {
   const inputs = report.mode === 'explore' ? [['Lockfile', report.project]]
     : [['Before', report.before], ['After', report.after]];
   const warnings = [];
   for (const [label, project] of inputs) {
     const count = project.unresolved?.length;
     if (count) warnings.push(`${label} has ${count} unresolved dependency request${count === 1 ? '' : 's'}. Some paths may be incomplete.`);
+  }
+  if (warnings.length && report.mode !== 'explore') {
+    warnings.push('Unresolved requests · ' + groups.map(({ label, items }) =>
+      items.length + ' ' + label.toLowerCase()).join(' · '));
   }
   return warnings;
 }
@@ -235,7 +257,10 @@ function emptyText(report, md = false) {
   if (report.requestChanges?.length) return Object.values(report.totals).some(Boolean)
     ? 'No installation changes in this selection.' : 'No installation changes detected.';
   if (report.why) return 'No installation matches this query. Check the package name or run --explore to list all copies.';
-  return report.mode === 'explore' ? 'No package installations found.' : 'No dependency changes detected.';
+  if (report.mode === 'explore') return 'No package installations found.';
+  return report.before.unresolved?.length || report.after.unresolved?.length
+    ? 'No installation changes detected. Check the unresolved requests above.'
+    : 'No dependency changes detected.';
 }
 
 export function text(report, limit = Infinity) {

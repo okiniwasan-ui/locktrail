@@ -1,10 +1,10 @@
-import { graph, trace } from './graph.js';
+import { graph, requesters, trace } from './graph.js';
 import { pairs } from './diff.js';
-import { bundleHint, clean, diagnostics, lockfileLabels, previousLabel, trailsText } from './format.js';
+import { bundleHint, clean, diagnostics, lockfileLabels, parentList, previousLabel, trailsText } from './format.js';
 
 // Several changed paths may refer to the same previous package and version.
 // Count each target installation once, including unchanged and aliased copies.
-export function remainingReport(beforeLock, afterLock, limit, markdown) {
+export function remainingReport(beforeLock, afterLock, limit, markdown, source = {}) {
   const before = graph(beforeLock);
   const after = graph(afterLock);
   const key = (name, version) => JSON.stringify([name, version]);
@@ -59,11 +59,29 @@ export function remainingReport(beforeLock, afterLock, limit, markdown) {
       const flags = lockfileLabels(node.info);
       dev ||= node.info.dev || node.info.devOptional;
       lines.push('', [previousLabel(change), ...flags].join(' · '), '  ' + clean(node.path));
-      for (const route of trailsText(trace(node))) lines.push('  ' + route);
+      const routes = trace(node);
+      for (const route of trailsText(routes)) lines.push('  ' + route);
+      // One shortest route per root can hide additional immediate requesters.
+      const visible = new Set(routes.trails.map(steps => steps.at(-2)?.path ?? ''));
+      const parents = requesters(node);
+      if (parents.some(parent => !visible.has(parent.path))) {
+        const shownParents = parents.slice(0, 12);
+        const extra = parents.length - shownParents.length;
+        lines.push('  Requested by ' + parentList({ parents: shownParents }) +
+          (extra ? ` (+${extra} more)` : ''));
+      }
       if (++shown === limit) break;
     }
     if (count > limit) lines.push('', `Showing ${limit} of ${count} matching installations.`);
     if (dev) lines.push('', bundleHint + ' Check the build output to confirm.');
+  }
+  if (!count) {
+    // Keep the same snapshot without echoing user-supplied paths or refs.
+    const lookup = source.demo ? '--demo --why color-math'
+      : source.staged ? '--staged --why NAME with the same target path'
+      : source.at !== undefined ? '--at REF --why NAME with the same target revision and path'
+      : '--why NAME on the newer lockfile';
+    lines.push('To include unchanged versions, use locktrail ' + lookup + '.');
   }
   // Indent as Markdown code so paths and dependency names stay inert.
   const body = lines.join('\n') + '\n';

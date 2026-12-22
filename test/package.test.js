@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -39,6 +39,21 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   }
   assert.match(run('--remaining', join(partial, 'before.json'), join(partial, 'after.json')), /preview → color-math/);
   assert.match(run('--demo', '--remaining'), /Checked 6 previous package versions\. No confirmed matches/);
+  const packages = { '': { dependencies: {} }, 'node_modules/parser': { version: '1' } };
+  for (let i = 0; i < 15; i++) {
+    packages[''].dependencies['tool' + i] = '1';
+    packages['node_modules/tool' + i] = { version: '1', dependencies: { parser: '1' } };
+  }
+  const save = name => writeFileSync(join(dir, name), JSON.stringify({ lockfileVersion: 3, packages }));
+  packages[''].dependencies.old = 'npm:parser@1';
+  packages['node_modules/old'] = { name: 'parser', version: '1' };
+  save('before.json');
+  delete packages[''].dependencies.old;
+  delete packages['node_modules/old'];
+  save('after.json');
+  const shared = run('--remaining', 'before.json', 'after.json', '--limit', '1');
+  assert.match(shared, /Requested by .*\(\+3 more\)/);
+  assert.equal(shared.match(/\[runtime\]/g)?.length, 12);
   const current = run('--demo', '--why', 'color-math');
   const limited = run('--demo', '--why', 'color-math', '--limit', '1');
   assert.match(limited, /Copies by version · color-math@2\.3\.1 × 1 · color-math@1\.8\.0 × 1/);

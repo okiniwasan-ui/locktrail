@@ -189,6 +189,8 @@ color-math@1.8.0 · 3 → 1 copy
   preview → color-math
 ```
 
+Routes show one shortest path per direct dependency. If that hides an immediate requester, **Requested by** lists up to 12 immediate requesters and counts any others. For example, an editor and its plugin can both request the same parser even when the shortest route shows only `editor → parser`. Both requests point to one installed copy.
+
 For your own staged update, run `node /path/to/locktrail/bin/locktrail.js --remaining --staged` from the directory containing your lockfile. Replace the path with your checkout location. Omit `--staged` to compare the working file with `HEAD`.
 
 For each updated or removed installation with a known version, Locktrail looks for that exact package and version anywhere in the newer lockfile, including aliases and new paths. Each matching path appears once. Counts cover the whole lockfile even with `--limit`. Missing version data can leave matches unconfirmed. This checks lockfile metadata only. Run policy checks separately.

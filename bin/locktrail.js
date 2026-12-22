@@ -120,7 +120,7 @@ async function run() {
     locks[0] = { lockfileVersion: 3, packages: { '': { name: 'No base lockfile' } } };
   }
   if (values.remaining) {
-    return process.stdout.write(remainingReport(locks[0], locks[1], limit, format === 'markdown'));
+    return process.stdout.write(remainingReport(locks[0], locks[1], limit, format === 'markdown', values));
   }
   const report = values.explore
     ? explore(locks.at(-1), { why: format === 'html' ? undefined : values.why })

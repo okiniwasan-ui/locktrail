@@ -111,6 +111,41 @@ test('--remaining traces each surviving path once across updates and removals', 
   }
 });
 
+test('--remaining shows shared requesters hidden by a single shortest route', t => {
+  const dir = temp(t);
+  const file = { lockfileVersion: 3, packages: {
+    '': { dependencies: { editor: '1', other: '1' } },
+    'node_modules/editor': { version: '1', dependencies: { parser: '1', plugin: '1' } },
+    'node_modules/editor/node_modules/plugin': { version: '1', optionalDependencies: { parser: '1' } },
+    'node_modules/parser': { version: '1.0.0' },
+    'node_modules/other': { version: '1', dependencies: { parser: '1' } },
+    'node_modules/other/node_modules/parser': { version: '1.0.0' },
+  } };
+  writeFileSync(join(dir, 'before'), JSON.stringify(file));
+  file.packages['node_modules/other'].dependencies.parser = '2';
+  file.packages['node_modules/other/node_modules/parser'].version = '2.0.0';
+  writeFileSync(join(dir, 'after'), JSON.stringify(file));
+  for (const format of ['text', 'markdown']) {
+    const result = invoke(['--remaining', 'before', 'after', '-f', format, '--limit', '1'], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /parser@1\.0\.0 · 2 → 1 copy/);
+    assert.match(result.stdout, /editor → parser/);
+    assert.ok(result.stdout.includes('Requested by editor [runtime], node_modules/editor/node_modules/plugin [optional]'), result.stdout);
+    assert.doesNotMatch(result.stdout, /other/);
+  }
+});
+
+test('--remaining explains how to check unchanged versions in the same snapshot', t => {
+  const result = invoke(['--demo', '--remaining']);
+  assert.match(result.stdout, /No confirmed matches/);
+  assert.match(result.stdout, /unchanged versions.*--demo --why color-math/i);
+  const { sub } = repo(t);
+  assert.match(invoke(['--remaining', '--staged'], sub).stdout, /--staged --why NAME/);
+  assert.match(invoke(['--remaining', '--at', 'HEAD'], sub).stdout, /--at REF --why NAME/);
+  assert.match(invoke(['--remaining', 'package-lock.json', 'package-lock.json'], sub).stdout,
+    /--why NAME on the newer lockfile/);
+});
+
 test('--remaining uses the staged target, actual package and exact version before limiting paths', t => {
   const { sub } = repo(t);
   const path = join(sub, 'package-lock.json');

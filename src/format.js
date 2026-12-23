@@ -109,6 +109,19 @@ export function parentList(side) {
   }).join(', ') || 'None recorded';
 }
 
+// A shortest route per direct dependency can skip intermediate requesters.
+// Keep the list bounded even when hundreds of packages share one copy.
+export function reportTrails(side) {
+  const lines = trailsText(side);
+  const visible = new Set(side.trails.map(steps => steps.at(-2)?.path ?? ''));
+  if (side.parents.some(parent => !visible.has(parent.path))) {
+    const parents = side.parents.slice(0, 12);
+    const extra = side.parents.length - parents.length;
+    lines.push('Requested by ' + parentList({ parents }) + (extra ? ` (+${extra} more)` : ''));
+  }
+  return lines;
+}
+
 // Compare recorded requests, not version ranges or inferred install outcomes.
 // graph() emits at most one request per parent path and dependency name.
 export function unresolvedGroups(report) {
@@ -182,17 +195,18 @@ function reportRows(report, limit) {
   if (report.mode === 'explore') {
     return report.packages.slice(0, limit).map(entry => ({
       type: scopeOf(entry), item: entry, version: versionText(entry),
-      details: inventoryNotes(entry), lines: trailsText(entry),
+      details: inventoryNotes(entry), lines: reportTrails(entry),
     }));
   }
   return report.changes.slice(0, limit).map(c => {
     const item = c.after || c.before;
-    const lines = trailsText(item);
+    const changedParents = c.fields.includes('parents') || c.fields.includes('direct');
+    const lines = changedParents ? trailsText(item) : reportTrails(item);
     if (c.previousVersion?.after || c.previousVersion?.unknown) {
       lines.push('Previous version · ' + previousLabel(c));
     }
     if (c.remaining?.count) lines.push('Still installed · ' + remainingVersions(c.remaining));
-    if (c.fields.includes('parents') || c.fields.includes('direct')) {
+    if (changedParents) {
       lines.push('Previously requested by ' + parentList(c.before),
         'Now requested by ' + parentList(c.after));
     }

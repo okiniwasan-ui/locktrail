@@ -54,6 +54,9 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   const shared = run('--remaining', 'before.json', 'after.json', '--limit', '1');
   assert.match(shared, /Requested by .*\(\+3 more\)/);
   assert.equal(shared.match(/\[runtime\]/g)?.length, 12);
+  const lookup = run('--why', 'parser@1', 'after.json');
+  assert.match(lookup, /Requested by .*\(\+3 more\)/);
+  assert.equal(lookup.match(/\[runtime\]/g)?.length, 12);
   const current = run('--demo', '--why', 'color-math');
   const limited = run('--demo', '--why', 'color-math', '--limit', '1');
   assert.match(limited, /Copies by version · color-math@2\.3\.1 × 1 · color-math@1\.8\.0 × 1/);

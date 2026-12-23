@@ -1,6 +1,6 @@
 import { graph, requesters, trace } from './graph.js';
 import { pairs } from './diff.js';
-import { bundleHint, clean, diagnostics, lockfileLabels, parentList, previousLabel, trailsText } from './format.js';
+import { bundleHint, clean, diagnostics, lockfileLabels, previousLabel, reportTrails } from './format.js';
 
 // Several changed paths may refer to the same previous package and version.
 // Count each target installation once, including unchanged and aliased copies.
@@ -59,17 +59,8 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
       const flags = lockfileLabels(node.info);
       dev ||= node.info.dev || node.info.devOptional;
       lines.push('', [previousLabel(change), ...flags].join(' · '), '  ' + clean(node.path));
-      const routes = trace(node);
-      for (const route of trailsText(routes)) lines.push('  ' + route);
-      // One shortest route per root can hide additional immediate requesters.
-      const visible = new Set(routes.trails.map(steps => steps.at(-2)?.path ?? ''));
-      const parents = requesters(node);
-      if (parents.some(parent => !visible.has(parent.path))) {
-        const shownParents = parents.slice(0, 12);
-        const extra = parents.length - shownParents.length;
-        lines.push('  Requested by ' + parentList({ parents: shownParents }) +
-          (extra ? ` (+${extra} more)` : ''));
-      }
+      const routes = reportTrails({ ...trace(node), parents: requesters(node) });
+      for (const route of routes) lines.push('  ' + route);
       if (++shown === limit) break;
     }
     if (count > limit) lines.push('', `Showing ${limit} of ${count} matching installations.`);

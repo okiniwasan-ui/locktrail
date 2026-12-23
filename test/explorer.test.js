@@ -8,6 +8,32 @@ function single(packages) {
   return explore({ lockfileVersion: 3, packages });
 }
 
+test('one shortest route can hide a peer requester in a lookup or filtered export', () => {
+  const lock = { lockfileVersion: 3, packages: {
+    '': { dependencies: { app: '1' } },
+    'node_modules/app': { version: '1', dependencies: { server: '1', adapter: '1' } },
+    'node_modules/adapter': { version: '1', peerDependencies: { server: '*' } },
+    'node_modules/server': { version: '1.0.0' },
+  } };
+  const lookup = explore(lock, { why: 'server@1.0.0' });
+  const full = explore(lock);
+  const filtered = viewMarkdown(full, filterRows(rowsFor(full), { query: 'server', match: 'exact' }));
+  const next = structuredClone(lock);
+  next.packages['node_modules/server'].version = '1.0.1';
+  const update = compare(lock, next);
+  for (const output of [text(lookup), markdown(lookup), filtered, text(update), markdown(update)]) {
+    assert.match(output, /app → server/);
+    assert.match(output, /Requested by app \[runtime\], adapter \[peer\]|Requested by adapter \[peer\], app \[runtime\]/);
+  }
+  assert.equal(lookup.packages.length, 1);
+  assert.equal(lookup.packages[0].trails.length, 1);
+  assert.doesNotMatch(text(explore(lock, { why: 'adapter' })), /Requested by/);
+  delete next.packages['node_modules/adapter'].peerDependencies;
+  const changed = text(compare(lock, next));
+  assert.match(changed, /Previously requested by/);
+  assert.doesNotMatch(changed, /Requested by/);
+});
+
 test('one file lists all installed copies without treating every installation as new', () => {
   const report = explore(demo()[1]);
   assert.equal(report.mode, 'explore');

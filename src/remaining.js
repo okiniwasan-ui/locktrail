@@ -51,6 +51,22 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     const noun = groups.size === 1 ? 'version' : 'versions';
     lines.push('', `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
   } else {
+    // A path limit can hide entire packages. Count from the complete
+    // inventory without tracing any of the omitted installations.
+    if (count > limit) {
+      const parts = [];
+      let matches = 0;
+      for (const { before, previousVersion } of groups.values()) {
+        if (!previousVersion.after) continue;
+        matches++;
+        if (parts.length < 8) {
+          parts.push(clean(before.package + '@' + before.version) + ' × ' + previousVersion.after);
+        }
+      }
+      const extra = matches - parts.length;
+      if (extra) parts.push('+' + extra + (extra === 1 ? ' more group' : ' more groups'));
+      if (matches > 1) lines.push('Matching copies · ' + parts.join(' · '));
+    }
     let shown = 0;
     let dev = false;
     for (const node of after.installed.values()) {

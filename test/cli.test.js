@@ -170,6 +170,32 @@ test('--remaining uses the staged target, actual package and exact version befor
   assert.doesNotMatch(limited.stdout, /node_modules\/other/);
 });
 
+test('--remaining summarizes versions beyond the path limit, including aliases', t => {
+  const dir = temp(t);
+  const packages = { '': { dependencies: {} } };
+  for (const name of ['alpha', 'beta', 'gone']) {
+    packages[''].dependencies[name] = '*';
+    packages['node_modules/' + name] = { version: '1.0.0' };
+  }
+  const save = name => writeFileSync(join(dir, name), JSON.stringify({ lockfileVersion: 3, packages }));
+  save('before');
+  for (const name of ['alpha', 'beta', 'gone']) packages['node_modules/' + name].version = '2.0.0';
+  for (const [alias, name] of [['first', 'alpha'], ['second', 'alpha'], ['third', 'beta']]) {
+    packages[''].dependencies[alias] = 'npm:' + name + '@1.0.0';
+    packages['node_modules/' + alias] = { name, version: '1.0.0' };
+  }
+  save('after');
+  for (const format of ['text', 'markdown']) {
+    const args = ['--remaining', 'before', 'after', '-f', format];
+    const limited = invoke([...args, '--limit', '1'], dir);
+    assert.equal(limited.status, 0, limited.stderr);
+    assert.match(limited.stdout, /Matching copies · alpha@1\.0\.0 × 2 · beta@1\.0\.0 × 1/);
+    assert.match(limited.stdout, /Showing 1 of 3/);
+    assert.doesNotMatch(limited.stdout, /second|third|gone/);
+    assert.doesNotMatch(invoke(args, dir).stdout, /Matching copies/);
+  }
+});
+
 test('--remaining distinguishes unknown versions and preserves comparison warnings', t => {
   const dir = temp(t);
   const [before, after] = demo();

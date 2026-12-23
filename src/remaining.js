@@ -9,7 +9,7 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
   const after = graph(afterLock);
   const key = (name, version) => JSON.stringify([name, version]);
   const groups = new Map();
-  let uncertain = false;
+  const uncertain = new Set();
   let skipped = 0;
   let count = 0;
   // Use the same relocation matching as compare(), without building traces
@@ -31,7 +31,7 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
       after: copies?.versions.get(version) || 0,
       unknown: copies?.unknown || 0,
     };
-    if (previousVersion.unknown) uncertain = true;
+    if (previousVersion.unknown) uncertain.add(name);
     count += previousVersion.after;
     groups.set(id, { before: { package: name, version }, previousVersion });
   }
@@ -42,8 +42,21 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     const noun = skipped === 1 ? 'installation' : 'installations';
     lines.push(`${skipped} ${noun} had no previous version recorded and could not be checked.`);
   }
-  if (uncertain) {
-    lines.push('Some copies in the new lockfile have an unknown version and cannot be counted as exact matches.');
+  if (uncertain.size) {
+    lines.push('', 'Unknown versions in the new lockfile · excluded from exact matches');
+    // Multiple previous versions may refer to the same unknown copies.
+    // Show one path per target without consuming the confirmed path limit.
+    let shown = 0;
+    for (const node of after.installed.values()) {
+      const name = node.info.name || node.name;
+      if (node.info.version || !uncertain.delete(name)) continue;
+      const n = after.copies.get(name).unknown;
+      const label = n === 1 ? '1 copy with unknown version · ' : n + ' copies with unknown version · example: ';
+      lines.push(clean(name) + ' · ' + label + clean(node.path));
+      if (!uncertain.size || ++shown === 8) break;
+    }
+    if (uncertain.size) lines.push('+' + uncertain.size + (uncertain.size === 1 ? ' more package' : ' more packages'));
+    lines.push('Use --why NAME without a version on the same target to inspect all copies.');
   }
   if (!groups.size) {
     lines.push('', skipped ? 'No known previous versions to check.' : 'No installations were updated or removed.');

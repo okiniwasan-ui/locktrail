@@ -196,6 +196,32 @@ test('--remaining summarizes versions beyond the path limit, including aliases',
   }
 });
 
+test('--remaining identifies uncertain targets once, separately from confirmed paths', t => {
+  const dir = temp(t);
+  const before = { lockfileVersion: 3, packages: {
+    '': {}, 'node_modules/core': { version: '1' },
+    'node_modules/legacy': { name: 'core', version: '2' },
+    'node_modules/other': { version: '1' },
+  } };
+  const after = { lockfileVersion: 3, packages: {
+    '': {}, 'node_modules/alias': { name: 'core', resolved: 'file:private' },
+    'node_modules/core': {}, 'node_modules/unrelated': {},
+    'node_modules/other': { version: '2' },
+    'node_modules/tool/node_modules/other': { version: '1' },
+  } };
+  writeFileSync(join(dir, 'before'), JSON.stringify(before));
+  writeFileSync(join(dir, 'after'), JSON.stringify(after));
+  for (const format of ['text', 'markdown']) {
+    const result = invoke(['--remaining', 'before', 'after', '--limit', '1', '-f', format], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /core · 2 copies with unknown version · example: node_modules\/alias/);
+    assert.equal(result.stdout.match(/copies with unknown version/g)?.length, 1);
+    assert.match(result.stdout, /other@1 · 1 → 1 copy/);
+    assert.doesNotMatch(result.stdout, /unrelated|private|Showing|core@/);
+    if (format === 'markdown') assert.match(result.stdout, /^    core ·/m);
+  }
+});
+
 test('--remaining distinguishes unknown versions and preserves comparison warnings', t => {
   const dir = temp(t);
   const [before, after] = demo();
@@ -206,7 +232,7 @@ test('--remaining distinguishes unknown versions and preserves comparison warnin
   const result = invoke(['old', 'new', '--remaining'], dir);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /No confirmed matches/);
-  assert.match(result.stdout, /unknown version/);
+  assert.match(result.stdout, /color-math · 1 copy with unknown version · node_modules\/mystery/);
   assert.match(result.stdout, /After has 1 unresolved/);
   for (const args of [['--why', 'x'], ['--explore'], ['--fail-on', 'any'], ['-f', 'json'], ['-f', 'html']]) {
     const invalid = invoke(['--demo', '--remaining', ...args]);

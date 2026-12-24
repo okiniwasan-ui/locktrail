@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { compare, explore, fails, markdown, text } from '../src/index.js';
 import { clean, diagnostics } from '../src/format.js';
-import { demo, fromGit, readLock } from '../src/input.js';
+import { demo, fromGit, readInput } from '../src/input.js';
 import { packageQuery } from '../src/query.js';
 import { remainingReport } from '../src/remaining.js';
 
@@ -24,6 +24,9 @@ Usage
   locktrail --explore [package-lock.json]     Trace every installed copy in one file
   locktrail --why NAME [package-lock.json]    Show what brings in NAME or NAME@VERSION
   locktrail --demo                            Use the included example
+
+Use - for one lockfile from standard input with --why, --explore or a two-file comparison.
+  git show HEAD:package-lock.json | locktrail --remaining - package-lock.json
 
 Options
   -b, --base REF        Base commit or branch (default HEAD)
@@ -137,9 +140,15 @@ async function run() {
   if (onlyFailures && (!rules.size || !['text', 'markdown'].includes(format))) {
     throw new Error('--only-failures requires --fail-on and text or markdown output.');
   }
+  if (paths.includes('-')) {
+    if (paths[0] === '-' && paths[1] === '-') throw new Error('Use standard input only once. Supply the other filename.');
+    if (gitOptions || (!values.explore && paths.length === 1)) {
+      throw new Error('Use standard input with --explore, --why or two local inputs. For a file named -, use ./-.');
+    }
+  }
   const locks = values.demo ? demo()
-    : values.explore && !gitSource ? [readLock(paths[0] ?? 'package-lock.json', 'Lockfile')]
-    : paths.length === 2 ? [readLock(paths[0], 'Before file'), readLock(paths[1], 'After file')]
+    : values.explore && !gitSource ? [await readInput(paths[0] ?? 'package-lock.json', 'Lockfile')]
+    : paths.length === 2 ? [await readInput(paths[0], 'Before file'), await readInput(paths[1], 'After file')]
     : fromGit(values.base ?? 'HEAD', paths[0] ?? 'package-lock.json', { ...values, basePath, allowMissingBase });
   const missingBase = allowMissingBase && locks[0] === undefined;
   if (missingBase) {

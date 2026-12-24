@@ -199,6 +199,20 @@ Routes show one shortest path per direct dependency. If that hides an immediate 
 
 For your own staged update, run `node /path/to/locktrail/bin/locktrail.js --remaining --staged` from the directory containing your lockfile. Replace the path with your checkout location. Omit `--staged` to compare the working file with `HEAD`.
 
+### Can I check a lockfile without saving another copy?
+
+On [main](https://github.com/okiniwasan-ui/locktrail/tree/main), use `-` for one input from a pipe or file redirection. From the Locktrail checkout, try the same upgrade with the older lockfile on standard input (Bash or similar shells).
+
+```sh
+node bin/locktrail.js --remaining - examples/partial/after.json < examples/partial/before.json
+```
+
+You should see one copy under `preview`. In your own project, for example, inspect a compressed lockfile from a previous build with `gzip -dc package-lock.json.gz | node /path/to/locktrail/bin/locktrail.js --why zod -`. Replace the CLI path and package name as needed.
+
+Use `-` once with `--why`, `--explore` or either side of a two-file comparison. Supply one UTF-8 npm lockfile up to 32 MiB. Use `./-` for a literal filename of `-`. The [v0.4.0 CLI](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0) lacks both standard input and `--remaining`. Use a checkout of main for these examples.
+
+### How does the remaining-copy check work?
+
 For each updated or removed installation with a known version, Locktrail looks for that exact package and version anywhere in the newer lockfile, including aliases and new paths. Each matching path appears once. Counts cover the whole lockfile even with `--limit`. Missing version data can leave matches unconfirmed. This checks lockfile metadata only. Run policy checks separately.
 
 **Which other packages did the path limit hide?** When `--remaining --limit 1` cuts off paths and several package versions match, **Matching copies** lists up to eight package and version pairs with their totals and counts any extra groups. For example, the [full proposed Expo lockfile](https://github.com/vaibhavarora14/sharedmoney-app/blob/8aa0b724e6622c891a7354c2e07f1b9c030262a6/package-lock.json) compared with [its base](https://github.com/vaibhavarora14/sharedmoney-app/blob/e2c64e51a0c6ba7b5fd6fd139637a075630176be/package-lock.json) has eight matches for `semver@7.8.5` and one for `react-refresh@0.14.2`. The first path only shows semver. Run `node bin/locktrail.js --why react-refresh@0.14.2 after.json` with the full proposed file saved as `after.json` to trace the React Refresh copy. The browser example contains selected paths only.

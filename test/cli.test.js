@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +13,8 @@ import { demo } from '../src/input.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(root, 'bin/locktrail.js');
-function invoke(args, cwd = root) {
-  return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+function invoke(args, cwd = root, input) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd, input, encoding: 'utf8' });
 }
 
 function temp(t) {
@@ -271,6 +271,60 @@ test('explore works outside Git with an explicit file or package-lock.json', t =
   assert.equal(htmlFile.status, 0, htmlFile.stderr);
   assert.match(htmlFile.stdout, /"mode":"explore"/);
   assert.match(htmlFile.stdout, /"sample":false,"alternate":null/);
+});
+
+test('standard input supports lookups and either side of a local comparison', t => {
+  const dir = temp(t);
+  const [before, after] = demo();
+  const data = '\uFEFF' + ' '.repeat(70000) + JSON.stringify(after);
+  writeFileSync(join(dir, 'old'), JSON.stringify(before));
+  writeFileSync(join(dir, 'new'), data);
+  writeFileSync(join(dir, '-'), JSON.stringify(before));
+  for (const mode of [['--explore'], ['--why', 'color-math@1.8.0']]) {
+    const result = invoke([...mode, '-f', 'json', '-'], dir, data);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, invoke([...mode, '-f', 'json', 'new'], dir).stdout);
+  }
+  const policy = invoke(['old', '-', '--fail-on', 'script,downgrade', '-f', 'json'], dir, data);
+  assert.equal(policy.status, 1, policy.stderr);
+  assert.deepEqual(JSON.parse(policy.stdout), compare(before, after));
+  const piped = invoke(['--remaining', '-', 'new'], dir, JSON.stringify(before));
+  assert.equal(piped.status, 0, piped.stderr);
+  assert.equal(piped.stdout, invoke(['--remaining', './-', 'new'], dir).stdout);
+});
+
+test('invalid stdin fails privately and never falls back to a file on disk', t => {
+  const dir = temp(t);
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(demo()[1]));
+  for (const [args, input, hint] of [
+    [['--explore', '-'], '', /standard input.*empty/],
+    [['-', 'package-lock.json'], '<<<<<<< private-data', /Before file.*merge conflict/],
+    [['package-lock.json', '-'], '{"private-data":', /After file.*valid JSON/],
+    [['-', '-'], '{}', /only once/],
+    [['--why', 'foo', '--staged', '-'], '{}', /standard input/],
+    [['-'], '{}', /--explore/],
+  ]) {
+    const result = invoke(args, dir, input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, hint);
+    assert.doesNotMatch(result.stderr, /private-data/);
+  }
+});
+
+test('standard input enforces the same 32 MiB byte limit before parsing', t => {
+  const dir = temp(t);
+  const file = join(dir, 'large.json');
+  writeFileSync(file, '{}');
+  truncateSync(file, 32 * 1024 * 1024 + 1);
+  const fd = openSync(file, 'r');
+  t.after(() => closeSync(fd));
+  const result = spawnSync(process.execPath, [cli, '--explore', '-'], {
+    cwd: dir, encoding: 'utf8', stdio: [fd, 'pipe', 'pipe'],
+  });
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /standard input.*32 MiB/);
+  assert.equal(result.stdout, '');
 });
 
 test('a single file outside Git suggests exploration without changing comparison semantics', t => {

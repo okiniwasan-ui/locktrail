@@ -51,6 +51,23 @@ export function readLock(path, label) {
   return parse(readFileSync(path, 'utf8'), label);
 }
 
+// Only explicit local inputs can consume stdin. Git snapshots and bundled
+// examples always use their own sources, even when a pipe is connected.
+export async function readInput(path, label) {
+  if (path !== '-') return readLock(path, label);
+  const source = label + ' from standard input';
+  if (process.stdin.isTTY) throw new Error('Pipe one npm lockfile into standard input or supply its filename.');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    size += chunk.length;
+    if (size > maxBytes) throw new Error(`${source} exceeds the 32 MiB limit.`);
+    chunks.push(chunk);
+  }
+  if (!size) throw new Error(`${source} is empty. Check the command that produced the lockfile.`);
+  return parse(Buffer.concat(chunks, size).toString('utf8'), source);
+}
+
 function git(args, error) {
   try {
     return execFileSync('git', args, {

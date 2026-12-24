@@ -41,6 +41,10 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   assert.throws(() => run('--demo', '--limit', '1', '--fail-on', 'downgrade', '--only-failures'),
     error => error.status === 1 && /test-pilot.*4\.6\.2 → 4\.6\.1/.test(error.stdout));
   const partial = join(root, 'examples', 'partial');
+  options.input = readFileSync(join(partial, 'before.json'));
+  const piped = run('--remaining', '-', join(partial, 'after.json'));
+  delete options.input;
+  assert.match(piped, /color-math@1\.8\.0 · 3 → 1 copy[\s\S]*preview → color-math/);
   for (const name of ['before.json', 'after.json']) {
     assert.ok(archive.files.some(file => file.path === 'examples/partial/' + name));
   }

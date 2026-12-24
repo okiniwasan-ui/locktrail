@@ -31,6 +31,13 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   assert.throws(() => run('--explore', join(root, 'package.json')),
     error => error.status === 2 && /Lockfile.*package-lock\.json beside package\.json/.test(error.stderr));
   assert.match(run('--demo', '--why', 'color-math@1.8.0'), /test-pilot \[dev\] → color-math/);
+  writeFileSync(join(dir, 'gap.json'), JSON.stringify({ lockfileVersion: 3, packages: {
+    '': { dependencies: { editor: '1' } },
+    'node_modules/editor': { version: '1.0.0', dependencies: { parser: '^1' } },
+  } }));
+  const gap = run('--why', 'parser@1.0.0', 'gap.json');
+  assert.match(gap, /Matches · 0 of 1/);
+  assert.match(gap, /node_modules\/editor \[runtime\] → parser/);
   assert.throws(() => run('--demo', '--limit', '1', '--fail-on', 'downgrade', '--only-failures'),
     error => error.status === 1 && /test-pilot.*4\.6\.2 → 4\.6\.1/.test(error.stdout));
   const partial = join(root, 'examples', 'partial');

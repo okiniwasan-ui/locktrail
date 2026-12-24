@@ -175,6 +175,8 @@ The first search shows one installation in detail, but counts both copies in the
 
 For your own project, replace `--demo` with the path to your `package-lock.json` and substitute a package name. When multiple installations match, text and Markdown reports count them by actual package name and exact version before applying `--limit`. Each installation counts once even if several paths lead to it. The summary shows up to eight groups and labels missing versions as unknown.
 
+**Why does a package have zero matches when another package still asks for it?** On main, `--why parser@1.0.0` also checks unresolved requests named `parser`. If you see `node_modules/editor [runtime] → parser`, the lockfile records the request but lacks a copy that Locktrail can trace from that location. The version is unconfirmed. A nested copy elsewhere can still match. Text and Markdown show up to five requesters (fewer with `--limit`). Use `--format json` and check `project.unresolved` for the full list across all names.
+
 **Why are there more requesters than routes?** An app might use a server directly and also use an adapter that requires the same server as a peer. The shortest route is `app → server`. On main, `--why` and the viewer’s Markdown export also show `Requested by adapter [peer], app [runtime]` so you can check both dependencies before upgrading. They share one copy. The labels describe dependency declarations, not what ships in a build.
 
 ### Which dependency still brings in the old version?

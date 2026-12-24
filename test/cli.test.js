@@ -459,6 +459,49 @@ test('--why works in a directory without Git, reports no matches clearly and rej
   }
 });
 
+test('--why identifies unresolved requests for this name without inferring a version', t => {
+  const dir = temp(t);
+  const packages = {
+    '': { devDependencies: { '@lib/parser': 'file:private-dir', unrelated: '*' } },
+    'node_modules/editor': { dependencies: { '@lib/parser': '^1' } },
+  };
+  const save = () => writeFileSync(join(dir, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }));
+  save();
+  for (const format of ['text', 'markdown']) {
+    const result = invoke(['--why', '@LIB/parser@1.0.0', '-f', format], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Matches · 0 of 1/);
+    assert.match(result.stdout, /Unresolved requests for this name · 2/);
+    assert.match(result.stdout, /Project \[dev\] → @lib\/parser/);
+    assert.match(result.stdout, /node_modules\/editor \[runtime\] → @lib\/parser/);
+    assert.match(result.stdout, /cannot confirm a version/);
+    assert.doesNotMatch(result.stdout, /private-dir|unrelated|\^1/);
+  }
+  assert.doesNotMatch(invoke(['--why', 'parser'], dir).stdout, /Unresolved requests for this name/);
+  packages['node_modules/editor/node_modules/@lib/parser'] = { version: '1.0.0' };
+  save();
+  const partial = invoke(['--why', '@lib/parser'], dir);
+  assert.match(partial.stdout, /Matches · 1 of 2/);
+  assert.match(partial.stdout, /Unresolved requests for this name · 1/);
+  assert.doesNotMatch(partial.stdout, /editor \[runtime\] → @lib\/parser/);
+  assert.equal(JSON.parse(invoke(['--why', '@lib/parser', '-f', 'json'], dir).stdout).project.unresolved.length, 2);
+});
+
+test('--why bounds and quotes unresolved requester paths in Markdown', t => {
+  const dir = temp(t);
+  const packages = { '': {} };
+  for (let i = 0; i < 7; i++) {
+    packages['node_modules/<tag>\n# heading' + i] = { dependencies: { parser: '*' } };
+  }
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }));
+  const result = invoke(['--why', 'parser', '--limit', '1', '-f', 'markdown'], dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Unresolved requests for this name · 7/);
+  assert.match(result.stdout, /^    node_modules\/<tag>�# heading0/m);
+  assert.doesNotMatch(result.stdout, /^# heading|heading1/m);
+  assert.match(result.stdout, /6 more/);
+});
+
 test('--why HTML opens a reversible exact search and keeps the full inventory', () => {
   const result = invoke(['--demo', '--why', '@folio/export@4.0.0', '-f', 'html']);
   assert.equal(result.status, 0, result.stderr);

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { compare, explore, fails, markdown, text } from '../src/index.js';
 import { clean, diagnostics } from '../src/format.js';
 import { demo, fromGit, readLock } from '../src/input.js';
+import { packageQuery } from '../src/query.js';
 import { remainingReport } from '../src/remaining.js';
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -44,6 +45,31 @@ Options
 
 Exit status  0 success, 1 policy matched, 2 input or usage error
 `;
+
+// A request without an installation has neither a confirmed version nor
+// an alias target. Match only the declared name, even for exact lookups.
+function unresolvedLookup(report, limit) {
+  const { name } = packageQuery(report.why);
+  const examples = [];
+  let count = 0;
+  for (const request of report.project.unresolved) {
+    if (request.name.toLowerCase() !== name) continue;
+    count++;
+    if (examples.length < Math.min(limit, 5)) {
+      const parent = request.parent || 'Project';
+      // Indent as code in Markdown, including when a path contains markup.
+      examples.push('    ' + clean(`${parent} [${request.kind}] → ${request.name}`));
+    }
+  }
+  if (!count) return '';
+  const lines = [`Unresolved requests for this name · ${count}`,
+    'These requests have no matching installation in the lockfile and cannot confirm a version.',
+    '', ...examples];
+  if (count > examples.length) {
+    lines.push('', `+${count - examples.length} more. See project.unresolved in --format json for all unresolved requests.`);
+  }
+  return '\n' + lines.join('\n') + '\n';
+}
 
 async function run() {
   const { values, positionals: paths } = parseArgs({
@@ -155,6 +181,7 @@ async function run() {
     } else {
       output = render(report, limit);
     }
+    if (report.why) output += unresolvedLookup(report, limit);
     if (missingBase) {
       output += '\nNo lockfile at this path in the base commit. All installations count as additions. If the file moved, use --base-path instead.\n';
     }

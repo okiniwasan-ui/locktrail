@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, sep } from 'node:path';
 
@@ -83,8 +83,19 @@ function committedLock(ref, file, base) {
   const label = base ? 'Base' : 'Target';
   const option = base ? '--base' : '--at';
   const first = base && ref === 'HEAD' ? ` Before the first commit, ${base.inventory}` : '';
-  const sha = git(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}'],
-    `Cannot resolve the ${label.toLowerCase()} commit. Fetch it first or use ${option} REF.` + first).trim();
+  // Git can succeed while warning that it chose between a branch and a
+  // tag. Keep diagnostics local and use a stable locale for this check.
+  const result = spawnSync('git', ['-c', 'core.warnAmbiguousRefs=true', 'rev-parse',
+    '--verify', '--end-of-options', ref + '^{commit}'], {
+    encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', LANGUAGE: 'C' },
+  });
+  if (/^warning: refname .* is ambiguous\./m.test(result.stderr)) {
+    throw new Error(`${option} revision is ambiguous. Use refs/heads/NAME for a branch, refs/tags/NAME for a tag or a full commit SHA.`);
+  }
+  if (result.error || result.status !== 0) {
+    throw new Error(`Cannot resolve the ${label.toLowerCase()} commit. Fetch it first or use ${option} REF.` + first);
+  }
+  const sha = result.stdout.trim();
   let data;
   try {
     data = git(['cat-file', 'blob', sha + ':' + file],

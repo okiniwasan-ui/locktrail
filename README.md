@@ -89,6 +89,8 @@ Look for `test-pilot [dev] → color-math`. In this sample, the top-level copy m
 
 On [main](https://github.com/okiniwasan-ui/locktrail/tree/main), the CLI identifies the input when a file has the wrong format. If it reports a merge conflict, check the indicated line in that snapshot. For a staged file, inspect `git diff --cached -- package-lock.json` from the project folder. Editing the working file leaves the staged copy unchanged until you stage it again.
 
+**Branch and tag with the same name?** If both are called `review`, use `--base refs/heads/review` for the branch or `--base refs/tags/review` for the tag. The same applies to `--at`. On main, Locktrail stops with exit code 2 when Git warns that the name is ambiguous. With v0.4.0, use the full ref or commit SHA up front to avoid comparing the wrong snapshots.
+
 **Install for offline use.** Download [locktrail-0.4.0.tgz](https://github.com/okiniwasan-ui/locktrail/releases/download/v0.4.0/locktrail-0.4.0.tgz) and run `npm install --offline --ignore-scripts --global ./locktrail-0.4.0.tgz` from the download folder. Then run `locktrail --demo`.
 
 To run from source without installing, clone the release with Git. Git is also needed for reading repository snapshots.

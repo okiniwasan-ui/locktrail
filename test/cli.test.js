@@ -502,6 +502,29 @@ test('staged review checks the index even when local edits undo a policy hit', t
   assert.deepEqual(JSON.parse(lookup.stdout), explore(after, { why: 'pixel-engine' }));
 });
 
+test('ambiguous Git names cannot hide policy failures or select the wrong inventory', t => {
+  const { sub } = repo(t);
+  const git = (...args) => execFileSync('git', args, { cwd: sub, stdio: 'pipe' });
+  git('branch', 'review', 'HEAD');
+  git('add', 'package-lock.json');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'update');
+  git('tag', 'review');
+  git('config', 'core.warnAmbiguousRefs', 'false');
+  const policy = ['--fail-on', 'script'];
+  for (const args of [['--base', 'review', ...policy], ['--at', 'review', '--why', 'pixel-engine'],
+    ['--remaining', '--base', 'review^']]) {
+    const result = invoke(args, sub);
+    assert.equal(result.status, 2, result.stdout);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, args.includes('--at') ? /--at.*ambiguous/ : /--base.*ambiguous/);
+    assert.match(result.stderr, /refs\/heads\/.*refs\/tags\//);
+  }
+  assert.equal(invoke(['--base', 'refs/heads/review', ...policy], sub).status, 1);
+  assert.equal(invoke(['--base', 'refs/tags/review', ...policy], sub).status, 0);
+  assert.equal(git('config', 'core.warnAmbiguousRefs').toString().trim(), 'false');
+});
+
 test('revision comparisons and inventories are independent of local files and the index', t => {
   const { sub } = repo(t);
   const git = (...args) => execFileSync('git', args, { cwd: sub, stdio: 'pipe' });

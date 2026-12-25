@@ -11,6 +11,7 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
   const filter = source.package ? packageQuery(source.package) : null;
   const key = (name, version) => JSON.stringify([name, version]);
   const groups = new Map();
+  const other = new Map();
   const uncertain = new Set();
   let skipped = 0;
   let count = 0;
@@ -24,13 +25,14 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     // points elsewhere, and surviving copies can use different aliases.
     if (filter && name.toLowerCase() !== filter.name) continue;
     if (filter?.version && version && version !== filter.version) continue;
-    if (current && name === (current.info.name || current.name) && version === current.info.version) continue;
+    const same = current && name === (current.info.name || current.name) && version === current.info.version;
+    if (same && (!filter || !version)) continue;
     if (!version) {
       skipped++;
       continue;
     }
     const id = key(name, version);
-    if (groups.has(id)) continue;
+    if (groups.has(id) || (same && other.has(id))) continue;
     const copies = after.copies.get(name);
     const previousVersion = {
       before: before.copies.get(name).versions.get(version),
@@ -38,8 +40,16 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
       unknown: copies?.unknown || 0,
     };
     if (previousVersion.unknown) uncertain.add(name);
-    count += previousVersion.after;
-    groups.set(id, { before: { package: name, version }, previousVersion });
+    const group = { before: { package: name, version }, previousVersion };
+    if (same) {
+      other.set(id, group);
+    } else {
+      // A later path may update the same version. Give that group priority
+      // regardless of the order of the entries in the old lockfile.
+      other.delete(id);
+      count += previousVersion.after;
+      groups.set(id, group);
+    }
   }
 
   const lines = ['Locktrail · Previous versions still recorded in the new lockfile',
@@ -66,19 +76,25 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     lines.push('Use --why NAME without a version on the same target to inspect all copies.');
   }
   if (!groups.size) {
-    lines.push('', skipped ? 'No known previous versions to check.'
+    lines.push('', skipped && !other.size ? 'No known previous versions to check.'
       : filter ? 'No updated or removed installations matched this package filter.'
       : 'No installations were updated or removed.');
   } else if (!count) {
     const noun = groups.size === 1 ? 'version' : 'versions';
-    lines.push('', `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
-  } else {
+    lines.push('', other.size
+      ? `Updated or removed versions checked · ${groups.size} · 0 confirmed copies left from those versions`
+      : `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
+  }
+  let shown = 0;
+  let dev = false;
+  function showCopies(selected, total) {
+    if (!total) return;
     // A path limit can hide entire packages. Count from the complete
     // inventory without tracing any of the omitted installations.
-    if (count > limit) {
+    if (total > limit - shown) {
       const parts = [];
       let matches = 0;
-      for (const { before, previousVersion } of groups.values()) {
+      for (const { before, previousVersion } of selected.values()) {
         if (!previousVersion.after) continue;
         matches++;
         if (parts.length < 8) {
@@ -87,12 +103,11 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
       }
       const extra = matches - parts.length;
       if (extra) parts.push('+' + extra + (extra === 1 ? ' more group' : ' more groups'));
-      if (matches > 1) lines.push('Matching copies · ' + parts.join(' · '));
+      if (matches > 1 || shown === limit) lines.push('Matching copies · ' + parts.join(' · '));
     }
-    let shown = 0;
-    let dev = false;
+    if (shown === limit) return;
     for (const node of after.installed.values()) {
-      const change = groups.get(key(node.info.name || node.name, node.info.version));
+      const change = selected.get(key(node.info.name || node.name, node.info.version));
       if (!change) continue;
       const flags = lockfileLabels(node.info);
       dev ||= node.info.dev || node.info.devOptional;
@@ -101,9 +116,16 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
       for (const route of routes) lines.push('  ' + route);
       if (++shown === limit) break;
     }
-    if (count > limit) lines.push('', `Showing ${limit} of ${count} matching installations.`);
-    if (dev) lines.push('', bundleHint + ' Check the build output to confirm.');
   }
+  showCopies(groups, count);
+  let total = count;
+  if (other.size) {
+    lines.push('', 'Other versions present in both lockfiles');
+    for (const group of other.values()) total += group.previousVersion.after;
+    showCopies(other, total - count);
+  }
+  if (total > limit) lines.push('', `Showing ${limit} of ${total} matching installations.`);
+  if (dev) lines.push('', bundleHint + ' Check the build output to confirm.');
   if (!count) {
     // Keep the same snapshot without echoing user-supplied paths or refs.
     const spec = source.package || (source.demo ? 'color-math' : 'NAME');
@@ -111,7 +133,8 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
       : source.staged ? `--staged --why ${spec} with the same target path`
       : source.at !== undefined ? `--at REF --why ${spec} with the same target revision and path`
       : `--why ${spec} on the newer lockfile`;
-    lines.push('To include unchanged versions, use locktrail ' + lookup + '.');
+    const hint = other.size ? 'To inspect the target separately' : 'To include unchanged versions';
+    lines.push(hint + ', use locktrail ' + lookup + '.');
   }
   // Indent as Markdown code so paths and dependency names stay inert.
   const body = lines.join('\n') + '\n';

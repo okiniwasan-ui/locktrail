@@ -38,7 +38,8 @@ Options
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
       --remaining       List matching paths in the newer lockfile (text or markdown, no policies)
-      --package NAME    Focus --remaining on one actual package or NAME@VERSION before --limit
+      --package NAME    Focus --remaining on one actual package or NAME@VERSION.
+                        Include unchanged versions and show updated or removed versions first.
       --fail-on RULES   Repeat or separate with commas. Any matching rule fails the review.
                         Rules: any, added, script, source, alias, major, downgrade
       --only-failures   Show only --fail-on matches before applying --limit (text or markdown)

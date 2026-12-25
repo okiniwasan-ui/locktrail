@@ -162,8 +162,50 @@ test('--package requires one valid filter and explains unchanged versions', () =
   const result = invoke(['--demo', '--remaining', '--package', 'color-math@1.8.0']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /No updated or removed installations matched/);
+  assert.match(result.stdout, /Other versions present in both lockfiles/);
+  assert.match(result.stdout, /color-math@1\.8\.0 · 1 → 1 copy/);
+  assert.match(result.stdout, /test-pilot \[dev\] → color-math/);
   assert.match(result.stdout, /--demo --why color-math@1\.8\.0/);
-  assert.doesNotMatch(result.stdout, /No confirmed matches/);
+  assert.doesNotMatch(result.stdout, /No confirmed matches|2\.3\.1/);
+});
+
+test('a focused review distinguishes replaced versions from other versions still present', t => {
+  const dir = temp(t);
+  const packages = {
+    '': { dependencies: { reader: '1', parser: '2' } },
+    'node_modules/reader': { version: '1', dependencies: { legacy: 'npm:parser@1' } },
+    'node_modules/legacy': { name: 'parser', version: '1.0.0' },
+    'node_modules/parser': { version: '2.0.0' },
+    'node_modules/unknown': { name: 'parser' },
+  };
+  const save = file => writeFileSync(join(dir, file), JSON.stringify({ lockfileVersion: 3, packages }));
+  save('before');
+  packages['node_modules/parser'].version = '3.0.0';
+  packages['node_modules/second'] = { name: 'parser', version: '1.0.0' };
+  save('after');
+  const args = ['--remaining', '--package', 'PARSER', 'before', 'after'];
+  for (const format of ['text', 'markdown']) {
+    const result = invoke([...args, '--limit', '1', '-f', format], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Other versions present in both lockfiles/);
+    assert.match(result.stdout, /parser@1\.0\.0 · 1 → 2 copies/);
+    assert.match(result.stdout, /reader → legacy/);
+    assert.match(result.stdout, /1 copy with unknown version/);
+    assert.match(result.stdout, /Showing 1 of 2/);
+    assert.doesNotMatch(result.stdout, /No confirmed matches|node_modules\/second|parser@3\.0\.0/);
+    if (format === 'markdown') assert.match(result.stdout, /^    Other versions/m);
+  }
+  packages['node_modules/previous'] = { name: 'parser', version: '2.0.0' };
+  save('after');
+  const limited = invoke([...args, '--limit', '1'], dir);
+  assert.match(limited.stdout, /node_modules\/previous/);
+  assert.match(limited.stdout, /parser@1\.0\.0/);
+  assert.doesNotMatch(limited.stdout, /node_modules\/legacy|node_modules\/second/);
+  const all = invoke(args, dir);
+  assert.equal(all.stdout.match(/node_modules\/previous/g)?.length, 1);
+  assert.match(all.stdout, /node_modules\/legacy/);
+  assert.match(all.stdout, /node_modules\/second/);
+  assert.doesNotMatch(invoke(['--remaining', 'before', 'after'], dir).stdout, /parser@1\.0\.0/);
 });
 
 test('--remaining shows shared requesters hidden by a single shortest route', t => {

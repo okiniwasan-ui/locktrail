@@ -654,6 +654,40 @@ test('staged review checks the index even when local edits undo a policy hit', t
   assert.deepEqual(JSON.parse(lookup.stdout), explore(after, { why: 'pixel-engine' }));
 });
 
+test('conflicting Git inputs cannot silently replace the snapshot under review', t => {
+  const { sub } = repo(t);
+  const git = (...args) => execFileSync('git', args, { cwd: sub, stdio: 'pipe' });
+  git('add', 'package-lock.json');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'update');
+  const policy = ['--fail-on', 'source', '--fail-on', 'script'];
+  for (const [option, args] of [
+    ['--base', ['--base=HEAD^', '-b', 'HEAD']],
+    ['--at', ['--base', 'HEAD^', '--at', 'HEAD', '--at=HEAD^']],
+    ['--base-path', ['--base-path', 'private/old.json', '--base-path', 'package-lock.json']],
+  ]) {
+    const result = invoke([...args, ...policy], sub);
+    assert.equal(result.status, 2, result.stdout);
+    assert.equal(result.stdout, '');
+    assert.ok(result.stderr.includes(option), result.stderr);
+    assert.doesNotMatch(result.stderr, /private/);
+  }
+  const repeated = invoke(['-b', 'HEAD^', '--base=HEAD^', ...policy], sub);
+  assert.equal(repeated.status, 1, repeated.stderr);
+  assert.match(repeated.stdout, /Policy failed · script/);
+});
+
+test('--why never silently drops the first lookup', () => {
+  const result = invoke(['--demo', '--why', 'color-math@1.8.0', '--why=pixel-engine', '-f', 'json']);
+  assert.equal(result.status, 2, result.stdout);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /--why.*separate/i);
+  assert.doesNotMatch(result.stderr, /color-math|pixel-engine/);
+  const same = invoke(['--demo', '--why', 'color-math', '--why=color-math']);
+  assert.equal(same.status, 0, same.stderr);
+  assert.match(same.stdout, /Matches · 2 of 11/);
+});
+
 test('ambiguous Git names cannot hide policy failures or select the wrong inventory', t => {
   const { sub } = repo(t);
   const git = (...args) => execFileSync('git', args, { cwd: sub, stdio: 'pipe' });

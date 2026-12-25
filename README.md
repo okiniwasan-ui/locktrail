@@ -163,6 +163,8 @@ locktrail --demo --limit 1 --fail-on downgrade --fail-on source
 
 The first row shows a new install script. The command still exits with 1 because a later row contains a downgrade. Text and Markdown reports name the rules that failed and identify any whose matches are all outside the row limit. Remove `--limit` to see the affected packages, or increase `limit` in the GitHub Action. JSON and HTML keep their normal format.
 
+**Unexpectedly empty review?** Check whether a script already supplies `--base` (or `-b`), `--at` or `--base-path`. In v0.4.0, `--base HEAD^ -b HEAD --at HEAD` compares HEAD with itself. Use `--base HEAD^ --at HEAD` to review the last commit. On main, conflicting values for any of these options or `--why` stop the review with exit code 2. Run separate lookups for different packages.
+
 ### How many copies use each version?
 
 From a checkout of [main](https://github.com/okiniwasan-ui/locktrail/tree/main), try these two searches with Node.js 20 or newer. The version counts are new since [v0.4.0](https://github.com/okiniwasan-ui/locktrail/releases/tag/v0.4.0).

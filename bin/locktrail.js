@@ -43,7 +43,7 @@ Options
                         Rules: any, added, script, source, alias, major, downgrade
       --only-failures   Show only --fail-on matches before applying --limit (text or markdown)
       --explore         Inspect one snapshot from disk, --staged or --at REF
-      --why NAME        Find an exact name or alias. HTML opens the full file filtered.
+      --why NAME        Find one exact name or alias per run. HTML opens the full file filtered.
   -v, --version         Show the installed version
   -h, --help            Show this help
 
@@ -76,7 +76,7 @@ function unresolvedLookup(report, limit) {
 }
 
 async function run() {
-  const { values, positionals: paths } = parseArgs({
+  const { values, positionals: paths, tokens } = parseArgs({
     options: {
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -96,9 +96,20 @@ async function run() {
       'fail-on': { type: 'string', multiple: true },
     },
     allowPositionals: true,
+    tokens: true,
   });
   if (values.help) return process.stdout.write(help);
   if (values.version) return console.log(version);
+  // parseArgs keeps the last value. A wrapper and a caller can otherwise
+  // select different snapshots and silently compare a commit to itself.
+  for (const token of tokens) {
+    if (token.kind !== 'option' || !['base', 'base-path', 'at', 'why'].includes(token.name)) continue;
+    if (token.value !== values[token.name]) {
+      const hint = token.name === 'why' ? 'Run separate commands for different packages or versions.'
+        : 'Check for an extra option in your script or CI command.';
+      throw new Error(`Conflicting values for --${token.name}. ${hint}`);
+    }
+  }
   if (values.why !== undefined) {
     values.why = values.why.trim();
     if (!values.why) throw new Error('--why needs a package name or name@version.');

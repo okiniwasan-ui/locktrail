@@ -31,6 +31,8 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   assert.throws(() => run('--explore', join(root, 'package.json')),
     error => error.status === 2 && /Lockfile.*package-lock\.json beside package\.json/.test(error.stderr));
   assert.match(run('--demo', '--why', 'color-math@1.8.0'), /test-pilot \[dev\] → color-math/);
+  assert.throws(() => run('--demo', '--why', 'color-math', '--why', 'pixel-engine'),
+    error => error.status === 2 && !error.stdout && /Conflicting values for --why/.test(error.stderr));
   writeFileSync(join(dir, 'gap.json'), JSON.stringify({ lockfileVersion: 3, packages: {
     '': { dependencies: { editor: '1' } },
     'node_modules/editor': { version: '1.0.0', dependencies: { parser: '^1' } },

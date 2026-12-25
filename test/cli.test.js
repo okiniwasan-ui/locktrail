@@ -111,6 +111,61 @@ test('--remaining traces each surviving path once across updates and removals', 
   }
 });
 
+test('--remaining filters by previous package and version before limiting paths', t => {
+  const dir = temp(t);
+  const packages = {
+    '': { dependencies: { legacy: 'npm:@scope/core@1', unrelated: '1', missing: '*' } },
+    'node_modules/legacy': { name: '@scope/core', version: '1.0.0-rc.A' },
+    'node_modules/another': { name: '@scope/core', version: '1.0.0-rc.A' },
+    'node_modules/unknown': { name: '@scope/core' },
+    'node_modules/old': { name: '@scope/core', version: '2' },
+    'node_modules/other': { name: '@scope/core', version: '2' },
+    'node_modules/unrelated': { version: '1' },
+    'node_modules/aaa': { name: 'unrelated', version: '1' },
+    'node_modules/zzz': { name: '@scope/core', version: '1.0.0-rc.A' },
+  };
+  const save = file => writeFileSync(join(dir, file), JSON.stringify({ lockfileVersion: 3, packages }));
+  save('before');
+  packages['node_modules/another'].name = 'different';
+  delete packages['node_modules/old'];
+  packages['node_modules/unrelated'].version = '2';
+  save('after');
+  const args = ['--remaining', 'before', 'after', '--package'];
+  for (const format of ['text', 'markdown']) {
+    const result = invoke([...args, '@scope/core@1.0.0-rc.A', '--limit', '1', '-f', format], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /@scope\/core@1\.0\.0-rc\.A · 3 → 2 copies/);
+    assert.match(result.stdout, /node_modules\/legacy/);
+    assert.match(result.stdout, /Showing 1 of 2 matching installations/);
+    assert.match(result.stdout, /1 copy with unknown version/);
+    assert.match(result.stdout, /After has 1 unresolved/);
+    assert.doesNotMatch(result.stdout, /unrelated|@scope\/core@2|node_modules\/zzz/);
+    if (format === 'markdown') assert.match(result.stdout, /^    Package · @scope\/core@1\.0\.0-rc\.A/m);
+  }
+  const both = invoke([...args, '@scope/core'], dir);
+  assert.match(both.stdout, /@scope\/core@2 · 2 → 1 copy/);
+  assert.match(both.stdout, /@scope\/core@1\.0\.0-rc\.A/);
+  assert.doesNotMatch(both.stdout, /unrelated/);
+  for (const query of ['legacy', '@scope/core@1.0.0-rc.a', 'different']) {
+    assert.match(invoke([...args, query], dir).stdout, /No updated or removed installations matched/);
+  }
+});
+
+test('--package requires one valid filter and explains unchanged versions', () => {
+  for (const args of [['--package', 'foo'], ['--remaining', '--package', ' '],
+    ['--remaining', '--package', 'foo@'], ['--remaining', '--package', 'foo', '--package', 'bar']]) {
+    const result = invoke(['--demo', ...args]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--package/);
+    assert.equal(result.stdout, '');
+  }
+  const result = invoke(['--demo', '--remaining', '--package', 'color-math@1.8.0']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /No updated or removed installations matched/);
+  assert.match(result.stdout, /--demo --why color-math@1\.8\.0/);
+  assert.doesNotMatch(result.stdout, /No confirmed matches/);
+});
+
 test('--remaining shows shared requesters hidden by a single shortest route', t => {
   const dir = temp(t);
   const file = { lockfileVersion: 3, packages: {

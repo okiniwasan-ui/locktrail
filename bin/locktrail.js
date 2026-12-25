@@ -38,6 +38,7 @@ Options
   -f, --format FORMAT   text (default), markdown, json or html
       --limit N         Cap displayed text or Markdown rows
       --remaining       List matching paths in the newer lockfile (text or markdown, no policies)
+      --package NAME    Focus --remaining on one actual package or NAME@VERSION before --limit
       --fail-on RULES   Repeat or separate with commas. Any matching rule fails the review.
                         Rules: any, added, script, source, alias, major, downgrade
       --only-failures   Show only --fail-on matches before applying --limit (text or markdown)
@@ -91,6 +92,7 @@ async function run() {
       limit: { type: 'string' },
       'only-failures': { type: 'boolean' },
       remaining: { type: 'boolean' },
+      package: { type: 'string', multiple: true },
       'fail-on': { type: 'string', multiple: true },
     },
     allowPositionals: true,
@@ -104,6 +106,14 @@ async function run() {
   }
   const basePath = values['base-path'];
   const allowMissingBase = values['allow-missing-base'];
+  if (values.package) {
+    const spec = values.package[0].trim();
+    if (!values.remaining || values.package.length !== 1 ||
+        !/^(?:@[\w.-]+\/)?[\w.-]+(?:@[\w.+-]+)?$/.test(spec)) {
+      throw new Error('Use --package once with --remaining and an actual package name or name@version.');
+    }
+    values.package = spec;
+  }
   if (values.remaining && (values.explore || allowMissingBase || values['fail-on'] || values['only-failures'] ||
       !['text', 'markdown'].includes(values.format))) {
     throw new Error('--remaining requires a text or markdown comparison without --fail-on, --only-failures or --allow-missing-base.');

@@ -49,6 +49,9 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
     assert.ok(archive.files.some(file => file.path === 'examples/partial/' + name));
   }
   assert.match(run('--remaining', join(partial, 'before.json'), join(partial, 'after.json')), /preview → color-math/);
+  const focused = run('--remaining', '--package', 'color-math@1.8.0', '--limit', '1',
+    join(partial, 'before.json'), join(partial, 'after.json'));
+  assert.match(focused, /Package · color-math@1\.8\.0[\s\S]*3 → 1 copy[\s\S]*preview → color-math/);
   assert.match(run('--demo', '--remaining'), /Checked 6 previous package versions\. No confirmed matches/);
   const packages = { '': { dependencies: {} }, 'node_modules/parser': { version: '1' } };
   for (let i = 0; i < 15; i++) {

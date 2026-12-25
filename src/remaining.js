@@ -1,5 +1,6 @@
 import { graph, requesters, trace } from './graph.js';
 import { pairs } from './diff.js';
+import { packageQuery } from './query.js';
 import { bundleHint, clean, diagnostics, lockfileLabels, previousLabel, reportTrails } from './format.js';
 
 // Several changed paths may refer to the same previous package and version.
@@ -7,6 +8,7 @@ import { bundleHint, clean, diagnostics, lockfileLabels, previousLabel, reportTr
 export function remainingReport(beforeLock, afterLock, limit, markdown, source = {}) {
   const before = graph(beforeLock);
   const after = graph(afterLock);
+  const filter = source.package ? packageQuery(source.package) : null;
   const key = (name, version) => JSON.stringify([name, version]);
   const groups = new Map();
   const uncertain = new Set();
@@ -18,6 +20,10 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     if (!old) continue;
     const name = old.info.name || old.name;
     const version = old.info.version;
+    // Select by the previous target. A folder can be an alias that now
+    // points elsewhere, and surviving copies can use different aliases.
+    if (filter && name.toLowerCase() !== filter.name) continue;
+    if (filter?.version && version && version !== filter.version) continue;
     if (current && name === (current.info.name || current.name) && version === current.info.version) continue;
     if (!version) {
       skipped++;
@@ -37,6 +43,7 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
   }
 
   const lines = ['Locktrail · Previous versions still recorded in the new lockfile',
+    ...(filter ? ['Package · ' + clean(source.package)] : []),
     ...diagnostics({ before: before.project, after: after.project })];
   if (skipped) {
     const noun = skipped === 1 ? 'installation' : 'installations';
@@ -59,7 +66,9 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     lines.push('Use --why NAME without a version on the same target to inspect all copies.');
   }
   if (!groups.size) {
-    lines.push('', skipped ? 'No known previous versions to check.' : 'No installations were updated or removed.');
+    lines.push('', skipped ? 'No known previous versions to check.'
+      : filter ? 'No updated or removed installations matched this package filter.'
+      : 'No installations were updated or removed.');
   } else if (!count) {
     const noun = groups.size === 1 ? 'version' : 'versions';
     lines.push('', `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
@@ -97,10 +106,11 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
   }
   if (!count) {
     // Keep the same snapshot without echoing user-supplied paths or refs.
-    const lookup = source.demo ? '--demo --why color-math'
-      : source.staged ? '--staged --why NAME with the same target path'
-      : source.at !== undefined ? '--at REF --why NAME with the same target revision and path'
-      : '--why NAME on the newer lockfile';
+    const spec = source.package || (source.demo ? 'color-math' : 'NAME');
+    const lookup = source.demo ? `--demo --why ${spec}`
+      : source.staged ? `--staged --why ${spec} with the same target path`
+      : source.at !== undefined ? `--at REF --why ${spec} with the same target revision and path`
+      : `--why ${spec} on the newer lockfile`;
     lines.push('To include unchanged versions, use locktrail ' + lookup + '.');
   }
   // Indent as Markdown code so paths and dependency names stay inert.

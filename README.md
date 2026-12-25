@@ -149,6 +149,7 @@ locktrail --base origin/main -f markdown --limit 30 --fail-on script,source,down
 | `--limit N` | Limit text or Markdown rows. Installation changes take priority, then request edits fill the remaining space. |
 | `--fail-on RULES` | Repeat the option or separate rules with commas. Any match returns exit code 1. No rules by default. |
 | [`--remaining`](#which-dependency-still-brings-in-the-old-version) (main only) | Trace copies of previous versions in the newer lockfile. Use with text or Markdown comparisons and optional `--limit`. |
+| `--package NAME` (main only) | Filter `--remaining` by the previous package’s actual name or exact `name@version` before applying `--limit`. |
 | `--only-failures` (main only) | Show only installation changes matching `--fail-on` in text or Markdown. Apply `--limit` after filtering. |
 | `--demo` | Review the included example without a Git checkout. |
 
@@ -198,6 +199,20 @@ color-math@1.8.0 · 3 → 1 copy
 Routes show one shortest path per direct dependency. If that hides an immediate requester, **Requested by** lists up to 12 immediate requesters and counts any others. For example, an editor and its plugin can both request the same parser even when the shortest route shows only `editor → parser`. Both requests point to one installed copy.
 
 For your own staged update, run `node /path/to/locktrail/bin/locktrail.js --remaining --staged` from the directory containing your lockfile. Replace the path with your checkout location. Omit `--staged` to compare the working file with `HEAD`.
+
+### How do I focus a large update on one package?
+
+From a checkout of [main](https://github.com/okiniwasan-ui/locktrail/tree/main), add `--package` to the previous example. The filter uses the actual package name, so it finds copies installed under other aliases too.
+
+```sh
+node bin/locktrail.js --remaining --package color-math@1.8.0 --limit 1 examples/partial/before.json examples/partial/after.json
+```
+
+Look for `3 → 1 copy` under `preview`. Omit `@1.8.0` to check all updated or removed versions of `color-math`. The path limit applies to this package alone. Warnings about unresolved requests cover both full lockfiles.
+
+For example, in [Uptimeify’s update](https://github.com/Uptimeify/uptimeify-n8n/pull/13), the full report has 52 matching installations. Save the [base lockfile](https://raw.githubusercontent.com/Uptimeify/uptimeify-n8n/9a9a3a8bf7363e906715e921a5d4908f46b6a8e2/package-lock.json) as `before.json` and the [proposed lockfile](https://raw.githubusercontent.com/Uptimeify/uptimeify-n8n/e7b8a3dd6f412736d49e92bf8a179c292a2c7552/package-lock.json) as `after.json`. Run `node bin/locktrail.js --remaining --package minimatch --limit 1 before.json after.json`. The lockfile count for `minimatch@3.1.5` rose from four to five. The first path goes through ESLint and `@eslint/config-array`.
+
+An unchanged version can fall outside this check. To list every copy in the newer file, run `node bin/locktrail.js --why minimatch after.json`.
 
 ### Can I check a lockfile without saving another copy?
 

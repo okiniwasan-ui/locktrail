@@ -56,6 +56,7 @@ test('the npm tarball runs the quick start outside the checkout with an empty ca
   assert.match(focused, /Package · color-math@1\.8\.0[\s\S]*3 → 1 copy[\s\S]*preview → color-math/);
   assert.match(run('--demo', '--remaining'), /Checked 6 previous package versions\. No confirmed matches/);
   const surviving = run('--demo', '--remaining', '--package', 'color-math');
+  assert.match(surviving, /color-math@2\.0\.0 · 1 → 0 copies/);
   assert.match(surviving, /color-math@1\.8\.0 · 1 → 1 copy[\s\S]*test-pilot \[dev\] → color-math/);
   assert.doesNotMatch(surviving, /No confirmed matches|color-math@2\.3\.1/);
   const packages = { '': { dependencies: {} }, 'node_modules/parser': { version: '1' } };

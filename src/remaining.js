@@ -26,8 +26,9 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     if (filter && name.toLowerCase() !== filter.name) continue;
     if (filter?.version && version && version !== filter.version) continue;
     const same = current && name === (current.info.name || current.name) && version === current.info.version;
-    if (same && (!filter || !version)) continue;
+    if (same && !filter) continue;
     if (!version) {
+      if (filter && after.copies.get(name)?.unknown) uncertain.add(name);
       skipped++;
       continue;
     }
@@ -52,9 +53,10 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     }
   }
 
-  const lines = ['Locktrail · Previous versions still recorded in the new lockfile',
-    ...(filter ? ['Package · ' + clean(source.package)] : []),
-    ...diagnostics({ before: before.project, after: after.project })];
+  const lines = filter
+    ? ['Locktrail · Previous version counts across both lockfiles', 'Package · ' + clean(source.package)]
+    : ['Locktrail · Previous versions still recorded in the new lockfile'];
+  lines.push(...diagnostics({ before: before.project, after: after.project }));
   if (skipped) {
     const noun = skipped === 1 ? 'installation' : 'installations';
     lines.push(`${skipped} ${noun} had no previous version recorded and could not be checked.`);
@@ -76,14 +78,24 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
     lines.push('Use --why NAME without a version on the same target to inspect all copies.');
   }
   if (!groups.size) {
-    lines.push('', skipped && !other.size ? 'No known previous versions to check.'
-      : filter ? 'No updated or removed installations matched this package filter.'
+    lines.push('', filter ? 'No updated or removed installations matched this package filter.'
+      : skipped ? 'No known previous versions to check.'
       : 'No installations were updated or removed.');
+  } else if (filter) {
+    // A version with no surviving paths still belongs in a focused review.
+    // Bound this summary independently so it never uses up the path limit.
+    let zero = 0;
+    for (const group of groups.values()) {
+      if (group.previousVersion.after) continue;
+      if (!zero) lines.push('', 'Zero confirmed copies in the new lockfile');
+      if (++zero <= 8) lines.push(previousLabel(group));
+    }
+    const extra = zero - 8;
+    if (extra > 0) lines.push('+' + extra + (extra === 1 ? ' more version' : ' more versions'));
+    if (zero && count) lines.push('', 'Versions with remaining copies');
   } else if (!count) {
     const noun = groups.size === 1 ? 'version' : 'versions';
-    lines.push('', other.size
-      ? `Updated or removed versions checked · ${groups.size} · 0 confirmed copies left from those versions`
-      : `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
+    lines.push('', `Checked ${groups.size} previous package ${noun}. No confirmed matches in the new lockfile.`);
   }
   let shown = 0;
   let dev = false;
@@ -128,12 +140,13 @@ export function remainingReport(beforeLock, afterLock, limit, markdown, source =
   if (dev) lines.push('', bundleHint + ' Check the build output to confirm.');
   if (!count) {
     // Keep the same snapshot without echoing user-supplied paths or refs.
-    const spec = source.package || (source.demo ? 'color-math' : 'NAME');
+    const spec = filter?.version && skipped && !groups.size && !other.size
+      ? filter.name : source.package || (source.demo ? 'color-math' : 'NAME');
     const lookup = source.demo ? `--demo --why ${spec}`
       : source.staged ? `--staged --why ${spec} with the same target path`
       : source.at !== undefined ? `--at REF --why ${spec} with the same target revision and path`
       : `--why ${spec} on the newer lockfile`;
-    const hint = other.size ? 'To inspect the target separately' : 'To include unchanged versions';
+    const hint = filter ? 'To inspect the target separately' : 'To include unchanged versions';
     lines.push(hint + ', use locktrail ' + lookup + '.');
   }
   // Indent as Markdown code so paths and dependency names stay inert.

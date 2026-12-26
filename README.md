@@ -214,7 +214,15 @@ Look for `3 → 1 copy` under `preview`. Omit `@1.8.0` to check every known vers
 
 For example, in [Uptimeify’s update](https://github.com/Uptimeify/uptimeify-n8n/pull/13), the full report has 52 matching installations. Save the [base lockfile](https://raw.githubusercontent.com/Uptimeify/uptimeify-n8n/9a9a3a8bf7363e906715e921a5d4908f46b6a8e2/package-lock.json) as `before.json` and the [proposed lockfile](https://raw.githubusercontent.com/Uptimeify/uptimeify-n8n/e7b8a3dd6f412736d49e92bf8a179c292a2c7552/package-lock.json) as `after.json`. Run `node bin/locktrail.js --remaining --package minimatch --limit 1 before.json after.json`. The lockfile count for `minimatch@3.1.5` rose from four to five. The first path goes through ESLint and `@eslint/config-array`.
 
-**What if a version never changed?** Try `node bin/locktrail.js --demo --remaining --package color-math`. The update replaced 2.0.0, but `test-pilot` still brings in 1.8.0. The focused report lists that path under **Other versions present in both lockfiles**. A version can stay while its path or copy count changes. Updated or removed versions get the first paths under `--limit`. To include versions added for the first time, run `node bin/locktrail.js --demo --why color-math`.
+**Which versions went away and which stayed?** From the same checkout of main, try this without downloading any lockfiles.
+
+```sh
+node bin/locktrail.js --demo --remaining --package color-math
+```
+
+Look for `2.0.0 · 1 → 0 copies` and `1.8.0 · 1 → 1 copy`. The update replaced 2.0.0. The path through `test-pilot` explains why 1.8.0 stayed. To see newly added versions too, run `node bin/locktrail.js --demo --why color-math`.
+
+With the Uptimeify files above, try `node bin/locktrail.js --remaining --package semver --limit 1 before.json after.json`. Version 7.8.5 went from one copy to zero. Version 7.7.3 went from two to one, with a path through `release-it`. The report lists up to eight versions with zero confirmed copies separately, so they don’t use up the path limit. If a copy lacks version metadata, zero means the lockfile cannot confirm a match.
 
 ### Can I check a lockfile without saving another copy?
 

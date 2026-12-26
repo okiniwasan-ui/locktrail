@@ -208,6 +208,64 @@ test('a focused review distinguishes replaced versions from other versions still
   assert.doesNotMatch(invoke(['--remaining', 'before', 'after'], dir).stdout, /parser@1\.0\.0/);
 });
 
+test('focused reviews name versions with zero confirmed copies alongside surviving paths', t => {
+  const dir = temp(t);
+  const packages = {
+    '': { dependencies: { core: '1' } },
+    'node_modules/core': { version: '1.0.0' },
+    'node_modules/a': { name: 'core', version: '1.0.0' },
+    'node_modules/b': { name: 'core', version: '2.0.0' },
+    'node_modules/c': { name: 'core', version: '2.0.0' },
+    'node_modules/core-old': { name: 'other', version: '2.0.0' },
+  };
+  const save = file => writeFileSync(join(dir, file), JSON.stringify({ lockfileVersion: 3, packages }));
+  save('before');
+  delete packages['node_modules/a'];
+  delete packages['node_modules/b'];
+  packages['node_modules/c'].version = '3.0.0';
+  delete packages['node_modules/core-old'];
+  save('after');
+  const args = ['--remaining', 'before', 'after', '--limit', '1'];
+  for (const format of ['text', 'markdown']) {
+    const result = invoke([...args, '--package', 'core', '-f', format], dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Zero confirmed copies in the new lockfile/);
+    assert.equal(result.stdout.match(/core@2\.0\.0 · 2 → 0 copies/g)?.length, 1);
+    assert.match(result.stdout, /core@1\.0\.0 · 2 → 1 copy[\s\S]*node_modules\/core/);
+    assert.doesNotMatch(result.stdout, /other@|core@3|Showing 1 of/);
+    if (format === 'markdown') assert.match(result.stdout, /^    core@2/m);
+  }
+  const exact = invoke([...args, '--package', 'core@2.0.0'], dir);
+  assert.match(exact.stdout, /core@2\.0\.0 · 2 → 0 copies/);
+  assert.doesNotMatch(exact.stdout, /core@1|node_modules\/core/);
+  assert.doesNotMatch(invoke(args, dir).stdout, /Zero confirmed copies|core@2/);
+});
+
+test('focused reviews distinguish unknown copies from zero and bound the list of versions', t => {
+  const dir = temp(t);
+  const packages = { '': {}, 'node_modules/unknown': { name: 'core' } };
+  const save = file => writeFileSync(join(dir, file), JSON.stringify({ lockfileVersion: 3, packages }));
+  save('same');
+  for (let i = 0; i < 10; i++) {
+    packages['node_modules/a' + i] = { name: 'core', version: i ? String(i) : '1\n\x1b' };
+  }
+  save('before');
+  const args = ['--remaining', '--package', 'core', 'same'];
+  const unknown = invoke([...args, 'same'], dir);
+  assert.match(unknown.stdout, /1 installation had no previous version/);
+  assert.match(unknown.stdout, /1 copy with unknown version · node_modules\/unknown/);
+  assert.doesNotMatch(unknown.stdout, /Zero confirmed copies/);
+  const exact = invoke(['--remaining', '--package', 'core@1', 'same', 'same'], dir);
+  assert.match(exact.stdout, /--why core on the newer lockfile/);
+  assert.doesNotMatch(exact.stdout, /Zero confirmed copies|--why core@1/);
+  const output = invoke(['before', ...args, '-f', 'markdown'], dir).stdout;
+  assert.match(output, /^    core@1�� · 1 → 0 copies/m);
+  assert.equal(output.match(/→ 0 copies/g)?.length, 8);
+  assert.match(output, /\+2 more versions/);
+  assert.match(output, /1 copy with unknown version · node_modules\/unknown/);
+  assert.doesNotMatch(output, /\x1b|core@9|No copies remain/);
+});
+
 test('--remaining shows shared requesters hidden by a single shortest route', t => {
   const dir = temp(t);
   const file = { lockfileVersion: 3, packages: {
